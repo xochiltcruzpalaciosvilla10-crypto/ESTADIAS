@@ -885,7 +885,9 @@ if ($resultado) {
       </div>
     </div>
         <div class="sidebar-footer">
-      <a href="index.php" class="menu-item">Salir a portada</a>
+       <a href="menu.php" style="display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 15px; margin-bottom: 8px; color: #E6CCB2; background-color: rgba(255, 255, 255, 0.06); border: 1px solid rgba(212, 163, 115, 0.25); border-radius: 8px; text-decoration: none; font-size: 14px; font-weight: 500; transition: 0.3s;" onmouseover="this.style.backgroundColor='rgba(212, 163, 115, 0.2)'; this.style.color='#FFFFFF';" onmouseout="this.style.backgroundColor='rgba(255, 255, 255, 0.06)'; this.style.color='#E6CCB2';">
+     Salir a portada
+</a>
       <a href="logout.php" class="menu-item" onclick="return confirm('¿Seguro que deseas cerrar sesión?')">Cerrar Sesión</a>
     </div>
 
