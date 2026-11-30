@@ -210,6 +210,43 @@ if ($resultado) {
     .btn-cancelar { background: #ffffff; border: 1px solid #c7b9ae; color: #4c3322; padding: 0.55rem 1.1rem; border-radius: 0.45rem; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
     .btn-cancelar:hover { background: #f3ede4; }
     .btn-cancelar:disabled { opacity: 0.45; cursor: not-allowed; }
+      /* CONGELAR PANTALLA Y HACER SCROLL SOLO EN LA TABLA (PC) */
+  @media (min-width: 769px) {
+    html, body {
+      height: 100vh !important;
+      overflow: hidden !important; /* Congela toda la ventana */
+    }
+
+    .sidebar {
+      height: 100vh;
+      overflow-y: auto;
+    }
+
+    .main-area {
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .content-box {
+      flex: 1;
+      min-height: 0; /* Permite que la tabla tome solo el espacio que sobra */
+      overflow: hidden;
+    }
+
+    .tabla-contenedor {
+      flex: 1;
+      overflow-y: auto !important; /* Scroll vertical SOLO dentro de la tabla */
+      max-height: 100%;
+    }
+
+    /* Deja fija la fila café de encabezados (Insumo, Entrada, etc.) al bajar */
+    .tabla-contenedor thead th {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+  }
+
     @media (max-width: 1024px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
     @media (max-width: 768px) {
       body { flex-direction: column !important; }
