@@ -742,6 +742,75 @@ if ($resultado) {
     -webkit-overflow-scrolling: touch;
   }
 
+  /* Contenedor de alertas en 2 columnas */
+.alerts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 0.85rem;
+  margin-bottom: 1.1rem;
+}
+
+.alert-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 0.95rem;
+  border-radius: 0.6rem;
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.alert-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+/* Estilo Amarillo (Compras) */
+.alert-warning {
+  background-color: #fffbeb;
+  border: 1px solid #fde68a;
+  border-left: 4px solid #f59e0b;
+  color: #78350f;
+}
+
+.btn-alert-warning {
+  background-color: #f59e0b;
+  color: #ffffff;
+  border: none;
+  padding: 0.4rem 0.75rem;
+  border-radius: 0.4rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.2s;
+}
+.btn-alert-warning:hover { background-color: #d97706; }
+
+/* Estilo Rojo (Caducidad) */
+.alert-danger {
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  border-left: 4px solid #dc2626;
+  color: #7f1d1d;
+}
+
+.btn-alert-danger {
+  background-color: #dc2626;
+  color: #ffffff;
+  border: none;
+  padding: 0.4rem 0.75rem;
+  border-radius: 0.4rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.2s;
+}
+.btn-alert-danger:hover { background-color: #b91c1c; }
+
   table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.85rem; }
 
   th { background-color: #382315; color: #ffffff; font-size: 0.75rem; font-weight: 600; padding: 0.9rem 1rem; white-space: nowrap; }
@@ -934,15 +1003,20 @@ if ($resultado) {
       </div>
 
 
-      <div id="banner-compras" style="display:none; background:#fef3c7; border:1.5px solid #f59e0b; color:#92400e; padding:0.85rem 1.1rem; border-radius:0.6rem; margin-bottom:1rem; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
-        <div><strong>🛒 Necesitas comprar:</strong> <span id="texto-compras"></span></div>
-        <button type="button" onclick="activarVista('compras', document.getElementById('btn-compras'))" style="background:#d97706; color:#fff; border:none; padding:0.35rem 0.8rem; border-radius:0.4rem; font-size:0.78rem; font-weight:700; cursor:pointer;">Ver Lista de Compras</button>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 0.85rem; margin-bottom: 1rem;">
+        
+        <div id="banner-compras" style="display:none; background:#fffbeb; border:1px solid #fde68a; border-left:5px solid #f59e0b; color:#92400e; padding:0.75rem 1rem; border-radius:0.6rem; justify-content:space-between; align-items:center; gap:0.75rem; font-size:0.8rem;">
+          <div style="line-height:1.35;"><strong>🛒 Necesitas comprar:</strong> <span id="texto-compras"></span></div>
+          <button type="button" onclick="activarVista('compras', document.getElementById('btn-compras'))" style="background:#d97706; color:#fff; border:none; padding:0.4rem 0.75rem; border-radius:0.4rem; font-size:0.74rem; font-weight:700; cursor:pointer; white-space:nowrap;">Ver Compras</button>
+        </div>
+
+        <div id="banner-caducar" style="display:none; background:#fef2f2; border:1px solid #fecaca; border-left:5px solid #dc2626; color:#991b1b; padding:0.75rem 1rem; border-radius:0.6rem; justify-content:space-between; align-items:center; gap:0.75rem; font-size:0.8rem;">
+          <div style="line-height:1.35;"><strong>⏳ Atención en caducidad:</strong> <span id="texto-caducar"></span></div>
+          <button type="button" onclick="activarVista('caducar', document.getElementById('btn-caducar'))" style="background:#dc2626; color:#fff; border:none; padding:0.4rem 0.75rem; border-radius:0.4rem; font-size:0.74rem; font-weight:700; cursor:pointer; white-space:nowrap;">Ver Caducidad</button>
+        </div>
+
       </div>
 
-      <div id="banner-caducar" style="display:none; background:#fee2e2; border:1.5px solid #ef4444; color:#991b1b; padding:0.85rem 1.1rem; border-radius:0.6rem; margin-bottom:1rem; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
-        <div><strong>⏳ Atención en caducidad:</strong> <span id="texto-caducar"></span></div>
-        <button type="button" onclick="activarVista('caducar', document.getElementById('btn-caducar'))" style="background:#dc2626; color:#fff; border:none; padding:0.35rem 0.8rem; border-radius:0.4rem; font-size:0.78rem; font-weight:700; cursor:pointer;">Ver Próximos a Caducar</button>
-      </div>
 
       <input type="text" id="buscador" class="search-bar" placeholder="🔍 Escribe para buscar insumo (ej. azúcar, harina, levadura)...">
       <h3 class="tabla-titulo" style="display:block; width:100%; margin-bottom:0.75rem;">Listado activo de Insumos</h3>
