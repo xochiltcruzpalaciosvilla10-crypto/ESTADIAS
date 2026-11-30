@@ -319,7 +319,7 @@ if ($resultado) {
         <div class="kpi-card kpi-activa" onclick="filtrarEstadoKPI('todos', this)">TOTAL DE INSUMOS <span id="kpi-total">0</span></div>
         <div class="kpi-card ok" onclick="filtrarEstadoKPI('ok', this)">✅ EN ORDEN (OK) <span id="kpi-ok">0</span></div>
         <div class="kpi-card bajo" onclick="filtrarEstadoKPI('bajo', this)">🟡 STOCK BAJO <span id="kpi-bajo">0</span></div>
-        <div class="kpi-card agotado" onclick="filtrarEstadoKPI('agotado', this)">⚠️ SIN STOCK / CAD. <span id="kpi-agotado">0</span></div>
+        <div class="kpi-card bajo" onclick="filtrarEstadoKPI('bajo', this)">🟡 STOCK BAJO / POR CAD. <span id="kpi-bajo">0</span></div>
       </div>
 
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 0.85rem; margin-bottom: 1rem;">
@@ -370,7 +370,7 @@ if ($resultado) {
                 $mermaVal = floatval($item['merma'] ?? 0);
                 $porCaducar = (!$caducado && $item['fecha_caducidad'] && $item['fecha_caducidad'] <= $limite_caducidad);
 
-                $estadoKey = ($caducado || $agotado) ? 'agotado' : ($bajo ? 'bajo' : 'ok');
+                $estadoKey = ($caducado || $agotado) ? 'agotado' : (($bajo || $porCaducar) ? 'bajo' : 'ok');
                 $necesitaCompra = ($caducado || $agotado || $bajo) ? '1' : '0';
                 $claseFila = ($caducado || $agotado) ? 'fila-agotada' : (($bajo || $porCaducar) ? 'fila-baja' : '');
                 $unidad = htmlspecialchars($item['unidad']);
