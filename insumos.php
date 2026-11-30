@@ -18,6 +18,12 @@ $conn->set_charset("utf8mb4");
 // Auto-preparación de columnas para Borrado Lógico y Mermas (no falla si ya existen)
 try { $conn->query("ALTER TABLE inventario_insumos ADD COLUMN activo TINYINT(1) NOT NULL DEFAULT 1"); } catch (Throwable $e) {}
 try { $conn->query("ALTER TABLE inventario_insumos ADD COLUMN merma DECIMAL(10,2) NOT NULL DEFAULT 0.00"); } catch (Throwable $e) {}
+// Auto-preparación de columnas para el Kardex en eventos_insumos
+try { $conn->query("ALTER TABLE eventos_insumos ADD COLUMN insumo_id INT NULL"); } catch (Throwable $e) {}
+try { $conn->query("ALTER TABLE eventos_insumos ADD COLUMN tipo_evento VARCHAR(50) NULL"); } catch (Throwable $e) {}
+try { $conn->query("ALTER TABLE eventos_insumos ADD COLUMN detalle TEXT NULL"); } catch (Throwable $e) {}
+try { $conn->query("ALTER TABLE eventos_insumos ADD COLUMN fecha_evento DATETIME DEFAULT CURRENT_TIMESTAMP"); } catch (Throwable $e) {}
+
 
 $hoy = date('Y-m-d');
 $usuario_activo = $_SESSION['usuario'] ?? 'Admin';
@@ -497,6 +503,7 @@ if ($resultado) {
         ?>
       </div>
       <div class="modal-actions" style="margin-top:1rem;">
+         <button type="button" onclick="exportarKardex()" class="btn-excel">📥 Descargar Bitácora (CSV)</button>
         <button type="button" onclick="cerrarKardex()" class="btn-agregar">Cerrar</button>
       </div>
     </div>
@@ -683,12 +690,24 @@ if ($resultado) {
       link.href = URL.createObjectURL(csvFile);
       link.click();
     }
+      function exportarKardex() {
+  const items = document.querySelectorAll('#modal-kardex div[style*="border-bottom"]');
+  if (items.length === 0) return alert('No hay movimientos para exportar.');
+  let csv = ['"Fecha y Detalle del Movimiento"'];
+  items.forEach(el => csv.push('"' + el.innerText.replace(/"/g, '""') + '"'));
+  const blob = new Blob(["\uFEFF" + csv.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.download = 'bitacora_kardex.csv';
+  a.href = URL.createObjectURL(blob);
+  a.click();
+}
 
     (function () {
       window.history.pushState({ page: 1 }, "", window.location.href);
       window.history.pushState({ page: 2 }, "", window.location.href);
       window.addEventListener("popstate", function () { window.history.pushState({ page: 2 }, "", window.location.href); });
       window.addEventListener("pageshow", function (event) { if (event.persisted) window.location.reload(); });
+
     })();
   </script>
 </body>
