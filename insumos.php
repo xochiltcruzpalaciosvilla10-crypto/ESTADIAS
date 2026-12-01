@@ -153,8 +153,8 @@ if ($resultado) {
     .menu-item { display: flex; align-items: center; gap: 0.6rem; padding: 0.65rem 0.85rem; border-radius: 0.45rem; color: #f3ece7; text-decoration: none; font-size: 0.82rem; font-weight: 600; margin-bottom: 0.45rem; transition: all 0.2s; cursor: pointer; border: 1px solid #6b4c35; background-color: #452c1b; width: 100%; text-align: left; }
     .menu-item:hover { background-color: #5c3c26; border-color: #8c684c; }
     .menu-item.activo { background-color: #4f3320; color: #ffffff; border: 1px solid #f5b942; }
-    .menu-item.btn-nuevo { background-color: #5c3c26; border: 1px solid #f5b942; color: #fde68a; }
-    .menu-item.btn-nuevo:hover { background-color: #70492e; }
+    .menu-item.btn-nuevo { background-color: #543723; border: 1px solid #8c684c; color: #f5efe9; }
+.menu-item.btn-nuevo:hover { background-color: #69452c; border-color: #b59e8c; }
     .sidebar-footer { padding-top: 1rem; display: flex; flex-direction: column; gap: 0.2rem; }
     .sidebar-footer .menu-item { background-color: #3d2617; border: 1px solid #5c3e28; }
     .main-area { flex: 1; display: flex; flex-direction: column; min-height: 100vh; padding: 0.85rem 1.25rem 1rem 0.75rem; min-width: 0; }
@@ -456,25 +456,62 @@ if ($resultado) {
   <div id="modal-modificar" class="modal-backdrop">
     <div class="modal-card">
       <h3>✏️ Modificar Insumo</h3>
-      <form method="POST" action="insumos.php" class="modal-form">
+            <form method="POST" action="insumos.php" class="modal-form" autocomplete="off">
         <input type="hidden" name="accion" value="modificar">
         <input type="hidden" name="id" id="mod-id">
-        <div><label>Nombre del insumo:</label><input type="text" name="nombre" id="mod-nombre" required></div>
-        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:0.75rem;">
-          <div><label>Categoría:</label><select name="categoria" id="mod-categoria"><option value="Secos y Harinas">Secos y Harinas</option><option value="Lácteos y Refrigerados">Lácteos y Refrigerados</option><option value="Rellenos y Decoración">Rellenos y Decoración</option><option value="Empaques">Empaques</option></select></div>
-          <div><label>Unidad:</label><select name="unidad" id="mod-unidad"><option value="bultos">Bultos</option><option value="kg">Kilogramos (kg)</option><option value="L">Litros (L)</option><option value="pzas">Piezas</option></select></div>
+
+        <div>
+          <label for="mod-nombre">Nombre del insumo:</label>
+          <input type="text" id="mod-nombre" name="nombre" required>
         </div>
-        <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:0.65rem;">
-          <div><label>Entrada total:</label><input type="number" name="entrada" id="mod-entrada" step="0.01" min="0" required></div>
-          <div><label>En uso (Prod.):</label><input type="number" name="en_uso" id="mod-en-uso" step="0.01" min="0" required></div>
-          <div><label>Mínimo alerta:</label><input type="number" name="minimo" id="mod-minimo" step="0.01" min="0" required></div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem;">
+          <div>
+            <label for="mod-categoria">Categoría:</label>
+            <select id="mod-categoria" name="categoria">
+              <option value="Secos y Harinas">Secos y Harinas</option>
+              <option value="Lácteos y Refrigerados">Lácteos y Refrigerados</option>
+              <option value="Rellenos y Decoración">Rellenos y Decoración</option>
+              <option value="Empaques">Empaques</option>
+            </select>
+          </div>
+          <div>
+            <label for="mod-unidad">Unidad:</label>
+            <select id="mod-unidad" name="unidad">
+              <option value="bultos">Bultos</option>
+              <option value="kg">Kilogramos (kg)</option>
+              <option value="L">Litros (L)</option>
+              <option value="pzas">Piezas / Huevos</option>
+            </select>
+          </div>
         </div>
-        <div><label>Fecha de caducidad:</label><input type="date" name="fecha_caducidad" id="mod-caducidad" min="<?= $hoy ?>"></div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:0.65rem;">
+          <div>
+            <label for="mod-entrada">Entrada total:</label>
+            <input type="number" id="mod-entrada" name="entrada" step="0.01" min="0" required>
+          </div>
+          <div>
+            <label for="mod-en-uso">En uso (Prod.):</label>
+            <input type="number" id="mod-en-uso" name="en_uso" step="0.01" min="0" required>
+          </div>
+          <div>
+            <label for="mod-minimo">Mínimo alerta:</label>
+            <input type="number" id="mod-minimo" name="minimo" step="0.01" min="0" required>
+          </div>
+        </div>
+
+        <div>
+          <label for="mod-caducidad">Fecha de caducidad:</label>
+          <input type="text" id="mod-caducidad" name="fecha_caducidad" placeholder="dd/mm/aaaa" maxlength="10" autocomplete="off">
+        </div>
+
         <div class="modal-actions">
-          <button type="button" onclick="cerrarModificar()" class="btn-cancelar">Cancelar</button>
-          <button type="submit" class="btn-agregar">Guardar Cambios</button>
+          <button type="button" onclick="cerrarModificar()">Cancelar</button>
+          <button type="submit">Guardar Cambios</button>
         </div>
       </form>
+
     </div>
   </div>
 
@@ -576,6 +613,7 @@ if ($resultado) {
       paginaActual += delta;
       aplicarFiltros(false);
     }
+
     function aplicarFiltros(resetearPagina = true) {
       if (resetearPagina) paginaActual = 1;
       const inputBuscador = document.getElementById('buscador');
@@ -587,17 +625,18 @@ if ($resultado) {
       filas.forEach(fila => {
         const coincideTexto = fila.dataset.nombre.includes(texto);
         const coincideCat = (categoriaActual === 'todas') || (fila.dataset.categoria === categoriaActual);
+        const celdas = fila.querySelectorAll('td');
 
         if (coincideCat) {
           contTotal++;
           const nombreReal = fila.querySelector('td strong').innerText;
-          const dispTexto = fila.cells[2].innerText;
+          const dispTexto = celdas.item(2).innerText;
           if (fila.dataset.estado === 'agotado') { contAgotado++; listaCompras.push(`${nombreReal} (Sin stock/Cad.)`); }
           else if (fila.dataset.estado === 'bajo') { contBajo++; listaCompras.push(`${nombreReal} (Quedan ${dispTexto})`); }
           else { contOk++; }
 
           if (fila.dataset.caducar === '1') {
-            const fechaTexto = fila.cells[6].innerText.replace('⏳', '').trim();
+            const fechaTexto = celdas.item(6).innerText.replace('⏳', '').trim();
             listaCaducar.push(`${nombreReal} (${fechaTexto})`);
           }
         }
@@ -656,11 +695,10 @@ if ($resultado) {
         bannerCaducar.style.display = 'flex';
       } else { bannerCaducar.style.display = 'none'; }
     }
-
     document.getElementById('buscador').addEventListener('input', () => aplicarFiltros(true));
-    window.addEventListener('DOMContentLoaded', () => aplicarFiltros(true));
 
     function abrirModificar(id, nombre, categoria, unidad, entrada, enUso, minimo, caducidad) {
+      document.getElementById('modal-modificar').style.display = 'flex';
       document.getElementById('mod-id').value = id;
       document.getElementById('mod-nombre').value = nombre;
       document.getElementById('mod-categoria').value = categoria;
@@ -668,10 +706,36 @@ if ($resultado) {
       document.getElementById('mod-entrada').value = entrada;
       document.getElementById('mod-en-uso').value = enUso;
       document.getElementById('mod-minimo').value = minimo;
-      document.getElementById('mod-caducidad').value = caducidad || '';
-      document.getElementById('modal-modificar').style.display = 'flex';
+
+      let fechaMostrar = '';
+      if (caducidad && caducidad.includes('-')) {
+        fechaMostrar = caducidad.split('-').reverse().join('/');
+      }
+      const campoCad = document.getElementById('mod-caducidad');
+      if (campoCad) campoCad.value = fechaMostrar;
     }
     function cerrarModificar() { document.getElementById('modal-modificar').style.display = 'none'; }
+
+    const inpModCad = document.getElementById('mod-caducidad');
+    if (inpModCad) {
+      inpModCad.addEventListener('input', function() {
+        let v = this.value.replace(/\D/g, '').slice(0, 8);
+        if (v.length >= 5) this.value = v.slice(0, 2) + '/' + v.slice(2, 4) + '/' + v.slice(4);
+        else if (v.length >= 3) this.value = v.slice(0, 2) + '/' + v.slice(2);
+        else this.value = v;
+      });
+      inpModCad.closest('form').addEventListener('submit', function(e) {
+        const val = inpModCad.value.trim();
+        if (val !== '') {
+          if (/^\d{2}\/\d{2}\/\d{4}$/.test(val)) {
+            inpModCad.value = val.split('/').reverse().join('-');
+          } else {
+            e.preventDefault();
+            alert('Escribe una fecha válida de 8 números (ej. 15062027)');
+          }
+        }
+      });
+    }
 
     function abrirMerma(id, nombre, disponible, unidad) {
       document.getElementById('merma-id').value = id;
@@ -697,10 +761,10 @@ if ($resultado) {
       let csv = [];
       const rows = document.querySelectorAll('#tabla-exportar tr');
       for (let i = 0; i < rows.length; i++) {
-        if (rows[i].style.display === 'none' || rows[i].id === 'sin-resultados') continue;
-        let row = [], cols = rows[i].querySelectorAll('td, th');
+        if (rows.item(i).style.display === 'none' || rows.item(i).id === 'sin-resultados') continue;
+        let row = [], cols = rows.item(i).querySelectorAll('td, th');
         for (let j = 0; j < cols.length - 1; j++) {
-          let data = cols[j].innerText.replace(/(\r\n|\n|\r)/gm, ' ').trim();
+          let data = cols.item(j).innerText.replace(/(\r\n|\n|\r)/gm, ' ').trim();
           row.push('"' + data + '"');
         }
         csv.push(row.join(','));
@@ -711,51 +775,52 @@ if ($resultado) {
       link.href = URL.createObjectURL(csvFile);
       link.click();
     }
-      function exportarKardex() {
-  const items = document.querySelectorAll('#modal-kardex div[style*="border-bottom"]');
-  if (items.length === 0) return alert('No hay movimientos para exportar.');
-  let csv = ['"Fecha y Detalle del Movimiento"'];
-  items.forEach(el => csv.push('"' + el.innerText.replace(/"/g, '""') + '"'));
-  const blob = new Blob(["\uFEFF" + csv.join('\n')], { type: 'text/csv;charset=utf-8;' });
-  const a = document.createElement('a');
-  a.download = 'bitacora_kardex.csv';
-  a.href = URL.createObjectURL(blob);
-  a.click();
-}
+
+    function exportarKardex() {
+      const items = document.querySelectorAll('#modal-kardex div[style*="border-bottom"]');
+      if (items.length === 0) return alert('No hay movimientos para exportar.');
+      let csv = ['"Fecha y Detalle del Movimiento"'];
+      items.forEach(el => csv.push('"' + el.innerText.replace(/"/g, '""') + '"'));
+      const blob = new Blob(["\uFEFF" + csv.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.download = 'bitacora_kardex.csv';
+      a.href = URL.createObjectURL(blob);
+      a.click();
+    }
+
+    document.querySelectorAll('.modal-card div:not(:has(div))').forEach(el => {
+      if (el.innerText.includes('Modificó') || el.innerText.includes('Merma de')) {
+        el.classList.add('papel-bitacora');
+      }
+    });
+
+    document.querySelectorAll('.modal-form, form').forEach(f => {
+      f.addEventListener('submit', () => {
+        const tabActiva = document.querySelector('.tab-btn.activa');
+        if (tabActiva) {
+          sessionStorage.setItem('categoria_activa', tabActiva.innerText.trim());
+        }
+      });
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      aplicarFiltros(true);
+      const catGuardada = sessionStorage.getItem('categoria_activa');
+      if (catGuardada) {
+        sessionStorage.removeItem('categoria_activa');
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          if (btn.innerText.trim() === catGuardada) btn.click();
+        });
+      }
+    });
 
     (function () {
       window.history.pushState({ page: 1 }, "", window.location.href);
       window.history.pushState({ page: 2 }, "", window.location.href);
       window.addEventListener("popstate", function () { window.history.pushState({ page: 2 }, "", window.location.href); });
       window.addEventListener("pageshow", function (event) { if (event.persisted) window.location.reload(); });
-
     })();
-    document.querySelectorAll('.modal-card div:not(:has(div))').forEach(el => {
-      if (el.innerText.includes('Modificó') || el.innerText.includes('Merma de')) {
-        el.classList.add('papel-bitacora');
-      }
-    });
-// Recordar la categoría activa al modificar, mermar o eliminar
-document.querySelectorAll('.modal-form, form').forEach(f => {
-  f.addEventListener('submit', () => {
-    const tabActiva = document.querySelector('.tab-btn.activa');
-    if (tabActiva) {
-      sessionStorage.setItem('categoria_activa', tabActiva.innerText.trim());
-    }
-  });
-});
-
-window.addEventListener('DOMContentLoaded', () => {
-  const catGuardada = sessionStorage.getItem('categoria_activa');
-  if (catGuardada) {
-    sessionStorage.removeItem('categoria_activa');
-    document.querySelectorAll('.tab-btn').forEach(btn => {
-      if (btn.innerText.trim() === catGuardada) btn.click();
-    });
-  }
-});
-
-
   </script>
+
 </body>
 </html>

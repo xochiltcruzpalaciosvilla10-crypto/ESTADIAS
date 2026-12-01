@@ -320,7 +320,7 @@ header a:active, header button:active, .top-bar a:active, .top-bar button:active
 
         <div class="campo">
           <label for="fecha_caducidad">Fecha de caducidad:</label>
-          <input type="date" id="fecha_caducidad" name="fecha_caducidad">
+          <input type="text" id="fecha_caducidad" name="fecha_caducidad" placeholder="dd/mm/aaaa" maxlength="10" autocomplete="off">
         </div>
 
         <button type="submit" class="btn-guardar">Guardar Insumo</button>
@@ -328,6 +328,37 @@ header a:active, header button:active, .top-bar a:active, .top-bar button:active
     </div>
   </main>
 
+<script>
+const inputFecha = document.getElementById('fecha_caducidad');
+
+// Pone las diagonales "/" solas al ir escribiendo los números
+inputFecha.addEventListener('input', function() {
+  let v = this.value.replace(/\D/g, '').slice(0, 8);
+  if (v.length >= 5) {
+    this.value = v.slice(0, 2) + '/' + v.slice(2, 4) + '/' + v.slice(4);
+  } else if (v.length >= 3) {
+    this.value = v.slice(0, 2) + '/' + v.slice(2);
+  } else {
+    this.value = v;
+  }
+});
+
+// Convierte "15/06/2027" a "2027-06-15" justo antes de enviarlo a PHP/MySQL
+inputFecha.closest('form').addEventListener('submit', function(e) {
+  const val = inputFecha.value.trim();
+  if (val !== '') {
+    const p = val.split('/');
+    if (p.length === 3 && p[0].length === 2 && p[1].length === 2 && p[2].length === 4) {
+      inputFecha.value = `${p[2]}-${p[1]}-${p[0]}`;
+    } else {
+      e.preventDefault();
+      alert('Escribe una fecha válida de 8 números (ej. 15062027)');
+    }
+  }
+});
+</script>
+
 </body>
+
 </html>
 
