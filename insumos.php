@@ -407,14 +407,6 @@ if ($resultado) {
           </tbody>
         </table>
       </div>
-
-      <div id="controles-paginacion" style="display:flex; justify-content:space-between; align-items:center; margin-top:0.9rem; flex-wrap:wrap; gap:0.5rem;">
-        <span id="texto-pagina" style="font-size:0.8rem; color:#57534e; font-weight:600;">Página 1</span>
-        <div style="display:flex; gap:0.5rem;">
-          <button type="button" id="btn-prev" onclick="cambiarPagina(-1)" class="btn-cancelar" style="padding:0.4rem 0.85rem;">← Anterior</button>
-          <button type="button" id="btn-next" onclick="cambiarPagina(1)" class="btn-cancelar" style="padding:0.4rem 0.85rem;">Siguiente →</button>
-        </div>
-      </div>
     </div>
   </main>
   <div id="modal-modificar" class="modal-backdrop">
@@ -545,7 +537,7 @@ if ($resultado) {
     let categoriaActual = 'todas';
     let vistaActual = 'todos';
     let paginaActual = 1;
-    const filasPorPagina = 10;
+    const filasPorPagina = 9999;
 
     function filtrarCategoria(categoria, boton) {
       categoriaActual = categoria;
@@ -638,6 +630,9 @@ if ($resultado) {
       const inicio = (paginaActual - 1) * filasPorPagina;
       const fin = inicio + filasPorPagina;
       filasCoincidentes.forEach((fila, idx) => { fila.style.display = (idx >= inicio && idx < fin) ? '' : 'none'; });
+       document.getElementById('info-paginacion').textContent = `Mostrando ${filasCoincidentes.length} de ${filas.length}`;
+
+      const filaSinResultados = document.getElementById('sin-resultados');
 
       document.getElementById('texto-pagina').textContent = `Página ${paginaActual} de ${totalPaginas} (${filasCoincidentes.length} registros)`;
       document.getElementById('info-paginacion').textContent = `Mostrando ${filasCoincidentes.length} de ${filas.length}`;
