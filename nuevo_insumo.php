@@ -188,7 +188,72 @@ body {
     padding: 1.5rem 1.25rem;
   }
 }
+/* 1. Botón de abajo (Guardar Insumo): Tono caramelo suave con relleno deslizante */
+form button {
+  background: #f5ebe0 !important; /* Crema caramelo bajito */
+  color: #5c3c26 !important;
+  border: 1.5px solid #d5bdaf !important;
+  border-radius: 10px !important;
+  font-weight: 700 !important;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  z-index: 1;
+  box-shadow: 0 3px 10px rgba(92, 60, 38, 0.1);
+  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
 
+/* Capa de relleno cálido que sube suavemente al pasar el cursor */
+form button::before {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 0%;
+  background: #e3d5ca; /* Tono café con leche muy suave */
+  z-index: -1;
+  transition: height 0.28s ease;
+}
+
+form button:hover {
+  transform: translateY(-2px);
+  border-color: #b08968 !important;
+  color: #382315 !important;
+  box-shadow: 0 6px 16px rgba(176, 137, 104, 0.25);
+}
+
+form button:hover::before {
+  height: 100%;
+}
+
+form button:active {
+  transform: scale(0.97);
+}
+
+/* 2. Botón de arriba (Cancelar y regresar): Tono durazno/crema pastel */
+header a, header button, .top-bar a, .top-bar button, a[href*="insumos"] {
+  background: #fff3e6 !important; /* Durazno muy bajito */
+  color: #9c6644 !important;
+  border: 1px solid #eddcd2 !important;
+  border-radius: 8px !important;
+  font-weight: 600 !important;
+  box-shadow: 0 2px 6px rgba(156, 102, 68, 0.1);
+  transition: all 0.25s ease !important;
+  cursor: pointer;
+}
+
+header a:hover, header button:hover, .top-bar a:hover, .top-bar button:hover, a[href*="insumos"]:hover {
+  background: #ffe8d6 !important;
+  color: #7f4f24 !important;
+  border-color: #ddb892 !important;
+  transform: translateY(-1px) translateX(-3px); /* Se recorre poquito a la izquierda */
+  box-shadow: 0 4px 12px rgba(221, 184, 146, 0.3);
+}
+
+header a:active, header button:active, .top-bar a:active, .top-bar button:active, a[href*="insumos"]:active {
+  transform: scale(0.96);
+}
 
   </style>
 </head>

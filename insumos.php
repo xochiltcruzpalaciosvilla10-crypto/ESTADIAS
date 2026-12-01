@@ -24,7 +24,6 @@ try { $conn->query("ALTER TABLE eventos_insumos ADD COLUMN tipo_evento VARCHAR(5
 try { $conn->query("ALTER TABLE eventos_insumos ADD COLUMN detalle TEXT NULL"); } catch (Throwable $e) {}
 try { $conn->query("ALTER TABLE eventos_insumos ADD COLUMN fecha_evento DATETIME DEFAULT CURRENT_TIMESTAMP"); } catch (Throwable $e) {}
 
-
 $hoy = date('Y-m-d');
 $usuario_activo = $_SESSION['usuario'] ?? 'Admin';
 $rol_usuario = $_SESSION['rol'] ?? 'admin';
@@ -53,8 +52,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $minimo = max(0, floatval($_POST['minimo']));
         $caducidad = !empty($_POST['fecha_caducidad']) ? $_POST['fecha_caducidad'] : null;
 
-        if ($caducidad !== null && $caducidad < $hoy) {
-            echo "<script>alert('Error: No puedes asignar una fecha de caducidad vencida ($caducidad).'); window.location.href='insumos.php';</script>";
+        if ($caducidad !== null && $caducidad <= $hoy) {
+            echo "<script>alert('Error: No puedes asignar una fecha de caducidad vencida o del día de hoy ($caducidad).'); window.location.href='insumos.php';</script>";
             exit;
         }
 
@@ -123,8 +122,8 @@ $limite_caducidad = date('Y-m-d', strtotime('+7 days'));
 if ($resultado) {
     while ($fila = $resultado->fetch_assoc()) {
         $merma_fila = floatval($fila['merma'] ?? 0);
-        $fila['disponible'] = max(0, floatval($fila['entrada']) - floatval($fila['en_uso']) - $merma_fila);
-        $fila['caducado'] = (!empty($fila['fecha_caducidad']) && $fila['fecha_caducidad'] < $hoy);
+        $fila['disponible'] = round(max(0, floatval($fila['entrada']) - floatval($fila['en_uso']) - $merma_fila), 2);
+        $fila['caducado'] = (!empty($fila['fecha_caducidad']) && $fila['fecha_caducidad'] <= $hoy);
         $insumos[] = $fila;
         $total++;
 
@@ -132,10 +131,11 @@ if ($resultado) {
         elseif ($fila['disponible'] <= floatval($fila['minimo'])) { $stock_bajo++; }
         else { $en_orden++; }
 
-        if (!empty($fila['fecha_caducidad']) && $fila['fecha_caducidad'] <= $limite_caducidad) { $por_caducar_total++; }
+        if (!empty($fila['fecha_caducidad']) && !$fila['caducado'] && $fila['fecha_caducidad'] <= $limite_caducidad) { $por_caducar_total++; }
     }
 }
 ?>
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -145,7 +145,7 @@ if ($resultado) {
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body { height: auto !important; min-height: 100vh; overflow-y: auto !important; }
-    body { background-color: #4c3322 !important; color: #292524; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; display: flex !important; overflow-x: hidden; }
+    body { background-color: #7c5e49 !important; color: #292524; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; display: flex !important; overflow-x: hidden; }
     .sidebar { width: 245px; min-height: 100vh; background-color: #382315; color: #e7ddd5; display: flex; flex-direction: column; justify-content: space-between; padding: 1.5rem 1rem; flex-shrink: 0; border-right: 1px solid #5c3e28; }
     .brand { font-size: 1.35rem; font-weight: 800; color: #f5b942; padding: 0 0.5rem 1.25rem; border-bottom: 1px solid #5c3e28; margin-bottom: 1.25rem; }
     .menu-grupo { margin-bottom: 1.35rem; }
@@ -210,7 +210,13 @@ if ($resultado) {
     .modal-form { display: flex; flex-direction: column; gap: 0.85rem; }
     .modal-form label { display: block; font-size: 0.8rem; font-weight: 700; color: #382315; margin-bottom: 0.25rem; }
     .modal-form input, .modal-form select { border: 1px solid #d6cec4; border-radius: 0.45rem; padding: 0.55rem 0.75rem; font-size: 0.85rem; width: 100%; outline: none; background-color: #ffffff; }
-    .modal-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.5rem; }
+        .modal-actions { display: flex; justify-content: flex-end; gap: 0.65rem; margin-top: 0.75rem; }
+    .modal-actions button { padding: 0.6rem 1.2rem; border-radius: 0.45rem; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: all 0.25s ease; }
+    .modal-actions button[type="button"] { background: #ffffff; color: #382315; border: 1px solid #d6cec4; }
+    .modal-actions button[type="button"]:hover { background: #ebe4dc; transform: translateY(-2px); box-shadow: 0 4px 10px rgba(56, 35, 21, 0.12); }
+    .modal-actions button[type="submit"] { background: #4c3322; color: #ffffff; border: none; box-shadow: 0 4px 10px rgba(76, 51, 34, 0.25); }
+    .modal-actions button[type="submit"]:hover { background: #382315; transform: translateY(-2px); box-shadow: 0 6px 16px rgba(56, 35, 21, 0.38); }
+    .modal-actions button:active { transform: scale(0.96); }
     .btn-agregar { background-color: #4c3322; color: #ffffff; border: none; padding: 0.55rem 1.1rem; border-radius: 0.45rem; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
     .btn-agregar:hover { background-color: #382315; }
     .btn-cancelar { background: #ffffff; border: 1px solid #c7b9ae; color: #4c3322; padding: 0.55rem 1.1rem; border-radius: 0.45rem; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
@@ -278,6 +284,21 @@ if ($resultado) {
       body { background: #ffffff !important; }
       .main-area { padding: 0; }
       .content-box { box-shadow: none; padding: 0; background: #ffffff; }
+    }
+        .papel-bitacora {
+      background-color: #fffdf7 !important;
+      background-image: 
+        linear-gradient(90deg, transparent 34px, #f2a6a6 34px, #f2a6a6 36px, transparent 36px),
+        repeating-linear-gradient(transparent, transparent 27px, #e5dfd3 27px, #e5dfd3 28px);
+      background-attachment: local;
+      line-height: 28px;
+      padding: 6px 16px 14px 48px !important;
+      border: 1px solid #dfd7c8 !important;
+      border-radius: 4px;
+      box-shadow: 0 4px 12px rgba(43, 26, 15, 0.12), inset 0 0 25px rgba(226, 214, 193, 0.35);
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 0.82rem;
+      color: #2b1a0f;
     }
   </style>
 </head>
@@ -709,6 +730,32 @@ if ($resultado) {
       window.addEventListener("pageshow", function (event) { if (event.persisted) window.location.reload(); });
 
     })();
+    document.querySelectorAll('.modal-card div:not(:has(div))').forEach(el => {
+      if (el.innerText.includes('Modificó') || el.innerText.includes('Merma de')) {
+        el.classList.add('papel-bitacora');
+      }
+    });
+// Recordar la categoría activa al modificar, mermar o eliminar
+document.querySelectorAll('.modal-form, form').forEach(f => {
+  f.addEventListener('submit', () => {
+    const tabActiva = document.querySelector('.tab-btn.activa');
+    if (tabActiva) {
+      sessionStorage.setItem('categoria_activa', tabActiva.innerText.trim());
+    }
+  });
+});
+
+window.addEventListener('DOMContentLoaded', () => {
+  const catGuardada = sessionStorage.getItem('categoria_activa');
+  if (catGuardada) {
+    sessionStorage.removeItem('categoria_activa');
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      if (btn.innerText.trim() === catGuardada) btn.click();
+    });
+  }
+});
+
+
   </script>
 </body>
 </html>
