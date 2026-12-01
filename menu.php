@@ -144,7 +144,8 @@ if (session_status() === PHP_SESSION_NONE) {
         <div class="tarjeta-icono-container">🌾</div>
         <h3>Insumos</h3>
         <span>Control de materia prima, ingredientes y stock disponible en la panadería.</span>
-        <div class="btn-card">Entrar a Insumos →</div>
+       <div class="btn-card" onclick="sessionStorage.removeItem('alertas_vistas')">Entrar a Insumos →</div>
+
     </a>
         </div>
     </div>
