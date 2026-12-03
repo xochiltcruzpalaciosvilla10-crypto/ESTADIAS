@@ -262,12 +262,17 @@ if ($resultado) {
       .kpi-grid { grid-template-columns: 1fr !important; gap: 0.65rem; }
       .modal-form > div[style*="grid-template-columns"] { grid-template-columns: 1fr !important; }
     }
-    @media print {
-      .sidebar, .top-tabs, .header-actions, .search-bar, .col-accion, #banner-compras, #banner-caducar, #controles-paginacion { display: none !important; }
-      body { background: #ffffff !important; }
-      .main-area { padding: 0; }
-      .content-box { box-shadow: none; padding: 0; background: #ffffff; }
-    }
+@media print {
+  .kpi-grid, .kpi-card, .sidebar, .top-tabs, .header-actions, .search-bar, .col-accion, #banner-compras, #banner-caducar, #controles-paginacion { 
+    display: none !important; 
+  }
+  body { background: #ffffff !important; }
+  .main-area { padding: 0; }
+  .content-box { box-shadow: none; padding: 0; background: #ffffff; }
+  table { width: 100% !important; font-size: 11px; }
+}
+
+
   </style>
 <body>
 
@@ -310,12 +315,13 @@ if ($resultado) {
        </nav>
 
     <!-- 1. LAS 4 TARJETAS FLOTANDO AFUERA -->
-    <div class="kpi-grid" style="width: 100%; margin-bottom: 0.85rem;">
-      <div class="kpi-card kpi-activa" onclick="filtrarEstadoKPI('todos', this)">TOTAL DE INSUMOS <span id="kpi-total">0</span></div>
-      <div class="kpi-card ok" onclick="filtrarEstadoKPI('ok', this)">✅ EN ORDEN (OK) <span id="kpi-ok">0</span></div>
-      <div class="kpi-card bajo" onclick="filtrarEstadoKPI('bajo', this)">🟡 STOCK BAJO / POR CAD. <span id="kpi-bajo">0</span></div>
-      <div class="kpi-card agotado" onclick="filtrarEstadoKPI('agotado', this)">🚫 SIN STOCK / CADUCADO <span id="kpi-agotado">0</span></div>
-    </div>
+<div class="kpi-grid" style="width: 100%; margin-bottom: 0.85rem;">
+  <div class="kpi-card kpi-activa" onclick="filtrarEstadoKPI('todos', this)">TOTAL DE INSUMOS <span id="kpi-total">0</span></div>
+  <div class="kpi-card ok" onclick="filtrarEstadoKPI('ok', this)">✅ EN ORDEN (OK) <span id="kpi-ok">0</span></div>
+  <div class="kpi-card bajo" onclick="filtrarEstadoKPI('bajo', this)">🟡 STOCK BAJO / POR CAD. <span id="kpi-bajo">0</span></div>
+  <div class="kpi-card agotado" onclick="filtrarEstadoKPI('agotado', this)">🚫 SIN STOCK / CADUCADO <span id="kpi-agotado">0</span></div>
+</div>
+
 
     <!-- 2. EL BUSCADOR FLOTANDO ABAJO DE LAS 4 TARJETAS (TAMBIÉN FUERA DEL CUADRO BLANCO) -->
     <input type="text" id="buscador" class="search-bar" style="width: 100%; background: #ffffff; box-shadow: 0 10px 22px rgba(43, 26, 15, 0.16); margin-bottom: 1.15rem;" placeholder="🔍 Escribe para buscar insumo (ej. azúcar, harina, levadura)...">
@@ -422,6 +428,14 @@ if ($resultado) {
           </tbody>
         </table>
       </div>
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; padding-top: 0.85rem; border-top: 1px solid #e2dcd5;">
+  <span id="texto-pagina" style="font-size: 0.85rem; font-weight: 700; color: #4c3322;"></span>
+  <div style="display: flex; gap: 0.5rem;">
+    <button type="button" id="btn-prev" onclick="cambiarPagina(-1)" style="padding: 0.45rem 0.9rem; border-radius: 0.45rem; border: 1.5px solid #5c3c26; background: #ffffff; color: #382315; font-weight: 700; cursor: pointer;">⬅ Anterior</button>
+    <button type="button" id="btn-next" onclick="cambiarPagina(1)" style="padding: 0.45rem 0.9rem; border-radius: 0.45rem; border: none; background: #5c3c26; color: #ffffff; font-weight: 700; cursor: pointer;">Siguiente ➡</button>
+  </div>
+</div>
+
     </div>
   </main>
   <div id="modal-modificar" class="modal-backdrop">
@@ -552,7 +566,7 @@ if ($resultado) {
     let categoriaActual = 'todas';
     let vistaActual = 'todos';
     let paginaActual = 1;
-    const filasPorPagina = 9999;
+    const filasPorPagina = 10;
 
     function filtrarCategoria(categoria, boton) {
       categoriaActual = categoria;
@@ -605,6 +619,10 @@ if ($resultado) {
       const inputBuscador = document.getElementById('buscador');
       const texto = inputBuscador ? inputBuscador.value.toLowerCase().trim() : '';
       const filas = Array.from(document.querySelectorAll('.fila-insumo'));
+      const tbody = document.querySelector('#tabla-exportar tbody');
+filas.sort((a, b) => a.dataset.nombre.localeCompare(b.dataset.nombre, 'es'));
+filas.forEach(f => tbody.appendChild(f));
+
       let contTotal = 0, contOk = 0, contBajo = 0, contAgotado = 0;
       let listaCompras = [], listaCaducar = [], filasCoincidentes = [];
 
