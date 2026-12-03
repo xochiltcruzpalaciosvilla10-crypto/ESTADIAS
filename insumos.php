@@ -281,17 +281,14 @@ if ($resultado) {
       <div class="brand">🥖 Pan panel</div>
       <div class="menu-grupo">
         <div class="menu-titulo">Inventario de Insumos</div>
-        
       </div>
       <div class="menu-grupo">
         <div class="menu-titulo">Operación Diaria</div>
         <a href="nuevo_insumo.php" class="menu-item">+ Nuevo Insumo</a>
         <button type="button" id="btn-compras" onclick="activarVista('compras', this)" class="menu-item">🛒 Lista de Compras (<?= $stock_bajo + $sin_stock ?>)</button>
         <button type="button" id="btn-caducar" onclick="activarVista('caducar', this)" class="menu-item">⏳ Próximos a Caducar (<?= $por_caducar_total ?>)</button>
-        <button type="button" class="menu-item" onclick="abrirKardex()">
-  📕 Historial (Kardex)
-</button>
-
+        <button type="button" id="btn-menu-mermas" onclick="filtrarMermas(this)" class="menu-item">🗑️ Mermas (<span id="badge-mermas">0</span>)</button>
+        <button type="button" class="menu-item" onclick="abrirKardex()">📕 Historial (Kardex)</button>
       </div>
     </div>
 
@@ -304,29 +301,23 @@ if ($resultado) {
   </aside>
 
   <main class="main-area">
-        <nav class="top-tabs">
+    <nav class="top-tabs">
       <button type="button" id="btn-todos" class="tab-btn activa" onclick="filtrarCategoria('todas', this)">🌾 Todos los Insumos (<?= $total ?>)</button>
       <button type="button" class="tab-btn" onclick="filtrarCategoria('Secos y Harinas', this)">Secos y Harinas</button>
       <button type="button" class="tab-btn" onclick="filtrarCategoria('Lácteos y Refrigerados', this)">Lácteos y Refrigerados</button>
       <button type="button" class="tab-btn" onclick="filtrarCategoria('Rellenos y Decoración', this)">Rellenos y Decoración</button>
       <button type="button" class="tab-btn" onclick="filtrarCategoria('Empaques', this)">Empaques</button>
-        </nav>
+    </nav>
 
-       </nav>
+    <div class="kpi-grid" style="width: 100%; margin-bottom: 0.85rem;">
+      <div class="kpi-card kpi-activa" onclick="filtrarEstadoKPI('todos', this)">TOTAL DE INSUMOS <span id="kpi-total">0</span></div>
+      <div class="kpi-card ok" onclick="filtrarEstadoKPI('ok', this)">✅ EN ORDEN (OK) <span id="kpi-ok">0</span></div>
+      <div class="kpi-card bajo" onclick="filtrarEstadoKPI('bajo', this)">🟡 STOCK BAJO / POR CAD. <span id="kpi-bajo">0</span></div>
+      <div class="kpi-card agotado" onclick="filtrarEstadoKPI('agotado', this)">🚫 SIN STOCK / CADUCADO <span id="kpi-agotado">0</span></div>
+    </div>
 
-    <!-- 1. LAS 4 TARJETAS FLOTANDO AFUERA -->
-<div class="kpi-grid" style="width: 100%; margin-bottom: 0.85rem;">
-  <div class="kpi-card kpi-activa" onclick="filtrarEstadoKPI('todos', this)">TOTAL DE INSUMOS <span id="kpi-total">0</span></div>
-  <div class="kpi-card ok" onclick="filtrarEstadoKPI('ok', this)">✅ EN ORDEN (OK) <span id="kpi-ok">0</span></div>
-  <div class="kpi-card bajo" onclick="filtrarEstadoKPI('bajo', this)">🟡 STOCK BAJO / POR CAD. <span id="kpi-bajo">0</span></div>
-  <div class="kpi-card agotado" onclick="filtrarEstadoKPI('agotado', this)">🚫 SIN STOCK / CADUCADO <span id="kpi-agotado">0</span></div>
-</div>
-
-
-    <!-- 2. EL BUSCADOR FLOTANDO ABAJO DE LAS 4 TARJETAS (TAMBIÉN FUERA DEL CUADRO BLANCO) -->
     <input type="text" id="buscador" class="search-bar" style="width: 100%; background: #ffffff; box-shadow: 0 10px 22px rgba(43, 26, 15, 0.16); margin-bottom: 1.15rem;" placeholder="🔍 Escribe para buscar insumo (ej. azúcar, harina, levadura)...">
 
-    <!-- 3. AQUÍ EMPIEZA EL CUADRO BLANCO DE LA TABLA -->
     <div class="content-box">
       <div class="panel-header">
         <h1 id="titulo-vista">Control de Insumos</h1>
@@ -336,14 +327,10 @@ if ($resultado) {
         </div>
       </div>
 
-    <!-- 4. AQUÍ EMPIEZA LA CAJA BLANCA ÚNICAMENTE PARA LA TABLA -->
-    <div class="content-box">
-
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.65rem;">
         <h3 class="tabla-titulo">Listado activo de Insumos</h3>
         <span id="info-paginacion" style="font-size:0.78rem; color:#78716c; font-weight:600;"></span>
       </div>
-
 
       <div class="tabla-contenedor">
         <table id="tabla-exportar">
@@ -366,6 +353,7 @@ if ($resultado) {
                 ⚠️ No se encontró ningún insumo que coincida con "<span id="texto-buscado"></span>".
               </td>
             </tr>
+
             <?php if (empty($insumos)) { ?>
               <tr><td colspan="9" style="text-align:center; color:#8c7a6b; padding:2.5rem;">No hay insumos registrados aún. Haz clic en <strong>"+ Nuevo Insumo"</strong> para registrar el primero.</td></tr>
             <?php } else { ?>
@@ -409,10 +397,10 @@ if ($resultado) {
                   <td class="col-accion" style="text-align: right; white-space: nowrap;">
                     <button type="button" class="btn-editar" onclick="abrirModificar('<?= $item['id'] ?>', '<?= htmlspecialchars($item['nombre'], ENT_QUOTES) ?>', '<?= htmlspecialchars($item['categoria'], ENT_QUOTES) ?>', '<?= htmlspecialchars($item['unidad'], ENT_QUOTES) ?>', '<?= $item['entrada'] ?>', '<?= $item['en_uso'] ?>', '<?= $item['minimo'] ?>', '<?= $item['fecha_caducidad'] ?>')">Editar</button>
                     <?php if ($disponible > 0) { ?>
-  <button type="button" class="btn-editar" style="background-color:#b45309;" onclick="abrirMerma('<?= $item['id'] ?>', '<?= htmlspecialchars($item['nombre'], ENT_QUOTES) ?>', '<?= $disponible ?>', '<?= htmlspecialchars($item['unidad'], ENT_QUOTES) ?>')">Merma</button>
-<?php } else { ?>
-  <button type="button" class="btn-editar" disabled style="background-color:#9ca3af; opacity:0.6; cursor:not-allowed;" title="Sin stock disponible para registrar merma">Merma</button>
-<?php } ?>
+                      <button type="button" class="btn-editar" style="background-color:#b45309;" onclick="abrirMerma('<?= $item['id'] ?>', '<?= htmlspecialchars($item['nombre'], ENT_QUOTES) ?>', '<?= $disponible ?>', '<?= htmlspecialchars($item['unidad'], ENT_QUOTES) ?>')">Merma</button>
+                    <?php } else { ?>
+                      <button type="button" class="btn-editar" disabled style="background-color:#9ca3af; opacity:0.6; cursor:not-allowed;" title="Sin stock disponible para registrar merma">Merma</button>
+                    <?php } ?>
 
                     <?php if ($rol_usuario === 'admin') { ?>
                       <form method="POST" style="display:inline;" onsubmit="return confirm('¿Desactivar este insumo del listado activo? (Se conservará en el historial)')">
@@ -428,13 +416,14 @@ if ($resultado) {
           </tbody>
         </table>
       </div>
+
       <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; padding-top: 0.85rem; border-top: 1px solid #e2dcd5;">
-  <span id="texto-pagina" style="font-size: 0.85rem; font-weight: 700; color: #4c3322;"></span>
-  <div style="display: flex; gap: 0.5rem;">
-    <button type="button" id="btn-prev" onclick="cambiarPagina(-1)" style="padding: 0.45rem 0.9rem; border-radius: 0.45rem; border: 1.5px solid #5c3c26; background: #ffffff; color: #382315; font-weight: 700; cursor: pointer;">⬅ Anterior</button>
-    <button type="button" id="btn-next" onclick="cambiarPagina(1)" style="padding: 0.45rem 0.9rem; border-radius: 0.45rem; border: none; background: #5c3c26; color: #ffffff; font-weight: 700; cursor: pointer;">Siguiente ➡</button>
-  </div>
-</div>
+        <span id="texto-pagina" style="font-size: 0.85rem; font-weight: 700; color: #4c3322;"></span>
+        <div style="display: flex; gap: 0.5rem;">
+          <button type="button" id="btn-prev" onclick="cambiarPagina(-1)" style="padding: 0.45rem 0.9rem; border-radius: 0.45rem; border: 1.5px solid #5c3c26; background: #ffffff; color: #382315; font-weight: 700; cursor: pointer;">⬅ Anterior</button>
+          <button type="button" id="btn-next" onclick="cambiarPagina(1)" style="padding: 0.45rem 0.9rem; border-radius: 0.45rem; border: none; background: #5c3c26; color: #ffffff; font-weight: 700; cursor: pointer;">Siguiente ➡</button>
+        </div>
+      </div>
 
     </div>
   </main>
@@ -518,7 +507,7 @@ if ($resultado) {
       </form>
     </div>
   </div>
-<!-- MODAL HISTORIAL KARDEX -->
+
   <div id="modal-kardex" class="modal-backdrop">
     <div class="modal-card" style="max-width: 650px;">
       <h3>📜 Bitácora de Movimientos (Kardex)</h3>
@@ -543,7 +532,7 @@ if ($resultado) {
       </div>
     </div>
   </div>
-   <!-- MODAL ALERTAS AL ENTRAR -->
+
   <div id="modal-alertas-inicio" class="modal-backdrop">
     <div class="modal-card" style="max-width: 520px;">
       <h3>🔔 Avisos Importantes del Inventario</h3>
@@ -603,6 +592,17 @@ if ($resultado) {
       aplicarFiltros(true);
     }
 
+    function filtrarMermas(boton) {
+      vistaActual = 'mermas';
+      categoriaActual = 'todas';
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('activa'));
+      document.querySelectorAll('.sidebar .menu-item').forEach(b => b.classList.remove('activo'));
+      if (boton) boton.classList.add('activo');
+      const tituloVista = document.getElementById('titulo-vista');
+      if (tituloVista) tituloVista.textContent = '🗑️ Insumos con Merma Registrada';
+      aplicarFiltros(true);
+    }
+
     function filtrarEstadoKPI(estado, tarjeta) {
       vistaActual = estado;
       document.querySelectorAll('.kpi-card').forEach(c => c.classList.remove('kpi-activa'));
@@ -619,17 +619,23 @@ if ($resultado) {
       const inputBuscador = document.getElementById('buscador');
       const texto = inputBuscador ? inputBuscador.value.toLowerCase().trim() : '';
       const filas = Array.from(document.querySelectorAll('.fila-insumo'));
-      const tbody = document.querySelector('#tabla-exportar tbody');
-filas.sort((a, b) => a.dataset.nombre.localeCompare(b.dataset.nombre, 'es'));
-filas.forEach(f => tbody.appendChild(f));
 
-      let contTotal = 0, contOk = 0, contBajo = 0, contAgotado = 0;
+      const tbody = document.querySelector('#tabla-exportar tbody');
+      if (tbody) {
+        filas.sort((a, b) => a.dataset.nombre.localeCompare(b.dataset.nombre, 'es'));
+        filas.forEach(f => tbody.appendChild(f));
+      }
+
+      let contTotal = 0, contOk = 0, contBajo = 0, contAgotado = 0, contMermas = 0;
       let listaCompras = [], listaCaducar = [], filasCoincidentes = [];
 
       filas.forEach(fila => {
         const coincideTexto = fila.dataset.nombre.includes(texto);
         const coincideCat = (categoriaActual === 'todas') || (fila.dataset.categoria === categoriaActual);
         const celdas = fila.querySelectorAll('td');
+        const tieneMerma = parseFloat(celdas.item(4).innerText) > 0;
+
+        if (tieneMerma) contMermas++;
 
         if (coincideCat) {
           contTotal++;
@@ -652,6 +658,7 @@ filas.forEach(f => tbody.appendChild(f));
         if (vistaActual === 'ok') coincideVista = (fila.dataset.estado === 'ok');
         if (vistaActual === 'bajo') coincideVista = (fila.dataset.estado === 'bajo');
         if (vistaActual === 'agotado') coincideVista = (fila.dataset.estado === 'agotado');
+        if (vistaActual === 'mermas') coincideVista = tieneMerma;
 
         if (coincideTexto && coincideCat && coincideVista) {
           filasCoincidentes.push(fila);
@@ -659,6 +666,9 @@ filas.forEach(f => tbody.appendChild(f));
           fila.style.display = 'none';
         }
       });
+
+      const badgeMermas = document.getElementById('badge-mermas');
+      if (badgeMermas) badgeMermas.textContent = contMermas;
 
       const totalPaginas = Math.max(1, Math.ceil(filasCoincidentes.length / filasPorPagina));
       if (paginaActual > totalPaginas) paginaActual = totalPaginas;
@@ -858,4 +868,3 @@ filas.forEach(f => tbody.appendChild(f));
 
 </body>
 </html>
-
