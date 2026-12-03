@@ -150,7 +150,7 @@ if ($resultado) {
     .user-box strong { display: block; color: #fde68a; font-size: 0.83rem; margin-bottom: 0.1rem; }
     .sidebar-footer { padding-top: 0.85rem; border-top: 1px solid #5c3e28; display: flex; flex-direction: column; gap: 0.2rem; }
     .sidebar-footer .menu-item { background-color: #3d2617; border: 1px solid #5c3e28; }
-    .main-area { flex: 1; display: flex; flex-direction: column; min-height: 100vh; padding: 0.85rem 1.25rem 1rem 0.85rem; min-width: 0; }
+   .main-area { flex: 1; display: flex; flex-direction: column; min-height: 100vh; padding: 0.85rem 1.25rem 1rem 0.85rem; min-width: 0; background: linear-gradient(rgba(74, 46, 26, 0.75), rgba(74, 46, 26, 0.75)), url('fondo_insumos.jfif') center/cover no-repeat; }
     .top-tabs { display: flex; justify-content: center; flex-wrap: wrap; gap: 0.65rem; margin-bottom: 0.85rem; }
     .tab-btn { background: rgba(255,255,255,0.08); color: #f3ece7; border: 1px solid rgba(255,255,255,0.12); padding: 0.48rem 1.2rem; border-radius: 0.55rem; font-size: 0.84rem; font-weight: 600; cursor: pointer; transition: all 0.2s; }
     .tab-btn:hover { background: #5e402b; color: #ffffff; }
@@ -164,8 +164,8 @@ if ($resultado) {
     .btn-print { background-color: #5c3c26; color: #ffffff; border: none; padding: 0.52rem 0.95rem; border-radius: 0.45rem; font-size: 0.81rem; font-weight: 600; cursor: pointer; }
     .btn-print:hover { background-color: #382315; }
     .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.95rem; margin-bottom: 1.1rem; }
-    .kpi-card { background: #ffffff; border: 1.5px solid #e2dcd5; border-left: 5px solid #5c3c26; border-radius: 0.65rem; padding: 0.85rem 1.05rem; font-size: 0.76rem; font-weight: 700; color: #382315; display: flex; align-items: center; justify-content: space-between; cursor: pointer; transition: all 0.22s ease; box-shadow: 0 2px 6px rgba(43, 26, 15, 0.05); user-select: none; }
-    .kpi-card:hover { transform: translateY(-2px); box-shadow: 0 5px 12px rgba(43, 26, 15, 0.1); }
+    .kpi-card { background: #ffffff; border: 1.5px solid #e2dcd5; border-left: 5px solid #5c3c26; border-radius: 0.65rem; padding: 0.85rem 1.05rem; font-size: 0.76rem; font-weight: 700; color: #382315; display: flex; align-items: center; justify-content: space-between; cursor: pointer; transition: all 0.25s ease; box-shadow: 0 10px 22px rgba(43, 26, 15, 0.14), 0 3px 6px rgba(43, 26, 15, 0.08); user-select: none; }
+    .kpi-card:hover { transform: translateY(-6px); box-shadow: 0 18px 32px rgba(43, 26, 15, 0.22), 0 6px 12px rgba(43, 26, 15, 0.12); }
     .kpi-card.ok { color: #15803d; border-left-color: #16a34a; }
     .kpi-card.bajo { color: #92400e; border-left-color: #f59e0b; }
     .kpi-card.agotado { color: #991b1b; border-left-color: #dc2626; }
@@ -305,9 +305,22 @@ if ($resultado) {
       <button type="button" class="tab-btn" onclick="filtrarCategoria('Lácteos y Refrigerados', this)">Lácteos y Refrigerados</button>
       <button type="button" class="tab-btn" onclick="filtrarCategoria('Rellenos y Decoración', this)">Rellenos y Decoración</button>
       <button type="button" class="tab-btn" onclick="filtrarCategoria('Empaques', this)">Empaques</button>
-    </nav>
+        </nav>
 
+       </nav>
 
+    <!-- 1. LAS 4 TARJETAS FLOTANDO AFUERA -->
+    <div class="kpi-grid" style="width: 100%; margin-bottom: 0.85rem;">
+      <div class="kpi-card kpi-activa" onclick="filtrarEstadoKPI('todos', this)">TOTAL DE INSUMOS <span id="kpi-total">0</span></div>
+      <div class="kpi-card ok" onclick="filtrarEstadoKPI('ok', this)">✅ EN ORDEN (OK) <span id="kpi-ok">0</span></div>
+      <div class="kpi-card bajo" onclick="filtrarEstadoKPI('bajo', this)">🟡 STOCK BAJO / POR CAD. <span id="kpi-bajo">0</span></div>
+      <div class="kpi-card agotado" onclick="filtrarEstadoKPI('agotado', this)">🚫 SIN STOCK / CADUCADO <span id="kpi-agotado">0</span></div>
+    </div>
+
+    <!-- 2. EL BUSCADOR FLOTANDO ABAJO DE LAS 4 TARJETAS (TAMBIÉN FUERA DEL CUADRO BLANCO) -->
+    <input type="text" id="buscador" class="search-bar" style="width: 100%; background: #ffffff; box-shadow: 0 10px 22px rgba(43, 26, 15, 0.16); margin-bottom: 1.15rem;" placeholder="🔍 Escribe para buscar insumo (ej. azúcar, harina, levadura)...">
+
+    <!-- 3. AQUÍ EMPIEZA EL CUADRO BLANCO DE LA TABLA -->
     <div class="content-box">
       <div class="panel-header">
         <h1 id="titulo-vista">Control de Insumos</h1>
@@ -317,20 +330,14 @@ if ($resultado) {
         </div>
       </div>
 
-      <div class="kpi-grid">
-        <div class="kpi-card kpi-activa" onclick="filtrarEstadoKPI('todos', this)">TOTAL DE INSUMOS <span id="kpi-total">0</span></div>
-        <div class="kpi-card ok" onclick="filtrarEstadoKPI('ok', this)">✅ EN ORDEN (OK) <span id="kpi-ok">0</span></div>
-        <div class="kpi-card bajo" onclick="filtrarEstadoKPI('bajo', this)">🟡 STOCK BAJO / POR CAD. <span id="kpi-bajo">0</span></div>
-        <div class="kpi-card agotado" onclick="filtrarEstadoKPI('agotado', this)">🚫 SIN STOCK / CADUCADO <span id="kpi-agotado">0</span></div>
-      </div>
-      
-
-      <input type="text" id="buscador" class="search-bar" placeholder="🔍 Escribe para buscar insumo (ej. azúcar, harina, levadura)...">
+    <!-- 4. AQUÍ EMPIEZA LA CAJA BLANCA ÚNICAMENTE PARA LA TABLA -->
+    <div class="content-box">
 
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.65rem;">
-        <h3 class="tabla-titulo">Listado activo de Insumos (Orden PEPS)</h3>
+        <h3 class="tabla-titulo">Listado activo de Insumos</h3>
         <span id="info-paginacion" style="font-size:0.78rem; color:#78716c; font-weight:600;"></span>
       </div>
+
 
       <div class="tabla-contenedor">
         <table id="tabla-exportar">
