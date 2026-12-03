@@ -630,10 +630,10 @@ if ($resultado) {
       const inicio = (paginaActual - 1) * filasPorPagina;
       const fin = inicio + filasPorPagina;
       filasCoincidentes.forEach((fila, idx) => { fila.style.display = (idx >= inicio && idx < fin) ? '' : 'none'; });
-       document.getElementById('info-paginacion').textContent = `Mostrando ${filasCoincidentes.length} de ${filas.length}`;
+       
+      document.getElementById('info-paginacion').textContent = `Mostrando ${filasCoincidentes.length} de ${filas.length}`;
 
       const filaSinResultados = document.getElementById('sin-resultados');
-
       document.getElementById('texto-pagina').textContent = `Página ${paginaActual} de ${totalPaginas} (${filasCoincidentes.length} registros)`;
       document.getElementById('info-paginacion').textContent = `Mostrando ${filasCoincidentes.length} de ${filas.length}`;
       document.getElementById('btn-prev').disabled = (paginaActual <= 1);
