@@ -533,7 +533,7 @@ if ($resultado) {
       </div>
     </div>
   </div>
-    <script>
+  <script>
     let categoriaActual = 'todas';
     let vistaActual = 'todos';
     let paginaActual = 1;
@@ -545,10 +545,13 @@ if ($resultado) {
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('activa'));
       if (boton) boton.classList.add('activa');
       document.querySelectorAll('.sidebar .menu-item').forEach(b => b.classList.remove('activo'));
-      document.getElementById('btn-todos').classList.add('activo');
+      const btnTodos = document.getElementById('btn-todos');
+      if (btnTodos) btnTodos.classList.add('activo');
       document.querySelectorAll('.kpi-card').forEach(c => c.classList.remove('kpi-activa'));
-      document.querySelector('.kpi-card').classList.add('kpi-activa');
-      document.getElementById('titulo-vista').textContent = categoria === 'todas' ? 'Control de Insumos' : 'Insumos: ' + categoria;
+      const primeraKpi = document.querySelector('.kpi-card');
+      if (primeraKpi) primeraKpi.classList.add('kpi-activa');
+      const tituloVista = document.getElementById('titulo-vista');
+      if (tituloVista) tituloVista.textContent = categoria === 'todas' ? 'Control de Insumos' : 'Insumos: ' + categoria;
       aplicarFiltros(true);
     }
 
@@ -559,13 +562,15 @@ if ($resultado) {
       document.querySelectorAll('.sidebar .menu-item').forEach(b => b.classList.remove('activo'));
       if (boton) boton.classList.add('activo');
       document.querySelectorAll('.kpi-card').forEach(c => c.classList.remove('kpi-activa'));
-      document.querySelector('.kpi-card').classList.add('kpi-activa');
+      const primeraKpi = document.querySelector('.kpi-card');
+      if (primeraKpi) primeraKpi.classList.add('kpi-activa');
       const titulos = {
         'todos': 'Control de Insumos',
         'compras': '🛒 Lista de Compras (Stock Bajo, Sin Stock o Caducado)',
         'caducar': '⏳ Insumos Próximos a Caducar (7 días)'
       };
-      document.getElementById('titulo-vista').textContent = titulos[vista] || 'Control de Insumos';
+      const tituloVista = document.getElementById('titulo-vista');
+      if (tituloVista) tituloVista.textContent = titulos[vista] || 'Control de Insumos';
       aplicarFiltros(true);
     }
 
@@ -580,11 +585,10 @@ if ($resultado) {
       paginaActual += delta;
       aplicarFiltros(false);
     }
-
     function aplicarFiltros(resetearPagina = true) {
       if (resetearPagina) paginaActual = 1;
       const inputBuscador = document.getElementById('buscador');
-      const texto = inputBuscador.value.toLowerCase().trim();
+      const texto = inputBuscador ? inputBuscador.value.toLowerCase().trim() : '';
       const filas = Array.from(document.querySelectorAll('.fila-insumo'));
       let contTotal = 0, contOk = 0, contBajo = 0, contAgotado = 0;
       let listaCompras = [], listaCaducar = [], filasCoincidentes = [];
@@ -630,34 +634,47 @@ if ($resultado) {
       const inicio = (paginaActual - 1) * filasPorPagina;
       const fin = inicio + filasPorPagina;
       filasCoincidentes.forEach((fila, idx) => { fila.style.display = (idx >= inicio && idx < fin) ? '' : 'none'; });
-       
-      document.getElementById('info-paginacion').textContent = `Mostrando ${filasCoincidentes.length} de ${filas.length}`;
 
-      const filaSinResultados = document.getElementById('sin-resultados');
-      document.getElementById('texto-pagina').textContent = `Página ${paginaActual} de ${totalPaginas} (${filasCoincidentes.length} registros)`;
-      document.getElementById('info-paginacion').textContent = `Mostrando ${filasCoincidentes.length} de ${filas.length}`;
-      document.getElementById('btn-prev').disabled = (paginaActual <= 1);
-      document.getElementById('btn-next').disabled = (paginaActual >= totalPaginas);
+      const infoPaginacion = document.getElementById('info-paginacion');
+      if (infoPaginacion) infoPaginacion.textContent = `Mostrando ${filasCoincidentes.length} de ${filas.length}`;
+
+      const textoPagina = document.getElementById('texto-pagina');
+      if (textoPagina) textoPagina.textContent = `Página ${paginaActual} de ${totalPaginas} (${filasCoincidentes.length} registros)`;
+
+      const btnPrev = document.getElementById('btn-prev');
+      if (btnPrev) btnPrev.disabled = (paginaActual <= 1);
+
+      const btnNext = document.getElementById('btn-next');
+      if (btnNext) btnNext.disabled = (paginaActual >= totalPaginas);
 
       const filaSinResultados = document.getElementById('sin-resultados');
       if (filaSinResultados) {
         if (filas.length > 0 && filasCoincidentes.length === 0) {
-          document.getElementById('texto-buscado').textContent = inputBuscador.value.trim() || 'este filtro';
+          const textoBuscado = document.getElementById('texto-buscado');
+          if (textoBuscado) textoBuscado.textContent = (inputBuscador ? inputBuscador.value.trim() : '') || 'este filtro';
           filaSinResultados.style.display = '';
         } else {
           filaSinResultados.style.display = 'none';
         }
       }
 
-      document.getElementById('kpi-total').textContent = contTotal;
-      document.getElementById('kpi-ok').textContent = contOk;
-      document.getElementById('kpi-bajo').textContent = contBajo;
-      document.getElementById('kpi-agotado').textContent = contAgotado;
+      const kpiTotal = document.getElementById('kpi-total');
+      if (kpiTotal) kpiTotal.textContent = contTotal;
+
+      const kpiOk = document.getElementById('kpi-ok');
+      if (kpiOk) kpiOk.textContent = contOk;
+
+      const kpiBajo = document.getElementById('kpi-bajo');
+      if (kpiBajo) kpiBajo.textContent = contBajo;
+
+      const kpiAgotado = document.getElementById('kpi-agotado');
+      if (kpiAgotado) kpiAgotado.textContent = contAgotado;
 
       const bannerCompras = document.getElementById('banner-compras');
       if (bannerCompras) {
         if (listaCompras.length > 0) {
-          document.getElementById('texto-compras').textContent = listaCompras.join(', ');
+          const textoCompras = document.getElementById('texto-compras');
+          if (textoCompras) textoCompras.textContent = listaCompras.join(', ');
           bannerCompras.style.display = 'flex';
         } else { bannerCompras.style.display = 'none'; }
       }
@@ -665,12 +682,14 @@ if ($resultado) {
       const bannerCaducar = document.getElementById('banner-caducar');
       if (bannerCaducar) {
         if (listaCaducar.length > 0) {
-          document.getElementById('texto-caducar').textContent = listaCaducar.join(', ');
+          const textoCaducar = document.getElementById('texto-caducar');
+          if (textoCaducar) textoCaducar.textContent = listaCaducar.join(', ');
           bannerCaducar.style.display = 'flex';
         } else { bannerCaducar.style.display = 'none'; }
       }
     }
-    document.getElementById('buscador').addEventListener('input', () => aplicarFiltros(true));
+    const bus = document.getElementById('buscador');
+    if (bus) bus.addEventListener('input', () => aplicarFiltros(true));
 
     function abrirModificar(id, nombre, categoria, unidad, entrada, enUso, minimo, caducidad) {
       document.getElementById('modal-modificar').style.display = 'flex';
@@ -806,3 +825,4 @@ if ($resultado) {
 
 </body>
 </html>
+
