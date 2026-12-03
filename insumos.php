@@ -276,13 +276,17 @@ if ($resultado) {
       <div class="brand">🥖 Pan panel</div>
       <div class="menu-grupo">
         <div class="menu-titulo">Inventario de Insumos</div>
-        <button type="button" id="btn-todos" onclick="activarVista('todos', this)" class="menu-item activo">🌾 Todos los Insumos (<?= $total ?>)</button>
+        
       </div>
       <div class="menu-grupo">
         <div class="menu-titulo">Operación Diaria</div>
         <a href="nuevo_insumo.php" class="menu-item">+ Nuevo Insumo</a>
         <button type="button" id="btn-compras" onclick="activarVista('compras', this)" class="menu-item">🛒 Lista de Compras (<?= $stock_bajo + $sin_stock ?>)</button>
         <button type="button" id="btn-caducar" onclick="activarVista('caducar', this)" class="menu-item">⏳ Próximos a Caducar (<?= $por_caducar_total ?>)</button>
+        <button type="button" class="menu-item" onclick="abrirKardex()">
+  📕 Historial (Kardex)
+</button>
+
       </div>
     </div>
 
@@ -295,18 +299,19 @@ if ($resultado) {
   </aside>
 
   <main class="main-area">
-    <nav class="top-tabs">
+        <nav class="top-tabs">
+      <button type="button" id="btn-todos" class="tab-btn activa" onclick="filtrarCategoria('todas', this)">🌾 Todos los Insumos (<?= $total ?>)</button>
       <button type="button" class="tab-btn" onclick="filtrarCategoria('Secos y Harinas', this)">Secos y Harinas</button>
       <button type="button" class="tab-btn" onclick="filtrarCategoria('Lácteos y Refrigerados', this)">Lácteos y Refrigerados</button>
       <button type="button" class="tab-btn" onclick="filtrarCategoria('Rellenos y Decoración', this)">Rellenos y Decoración</button>
       <button type="button" class="tab-btn" onclick="filtrarCategoria('Empaques', this)">Empaques</button>
     </nav>
 
+
     <div class="content-box">
       <div class="panel-header">
         <h1 id="titulo-vista">Control de Insumos</h1>
         <div class="header-actions">
-          <button type="button" onclick="abrirKardex()" class="btn-print" style="background-color:#78350f;">📜 Historial (Kardex)</button>
           <button type="button" onclick="exportarExcel()" class="btn-excel">📥 Exportar Excel</button>
           <button type="button" onclick="window.print()" class="btn-print">🖨️ Imprimir hoja</button>
         </div>
