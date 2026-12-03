@@ -403,8 +403,11 @@ if ($resultado) {
                   <td class="col-accion" style="text-align: right; white-space: nowrap;">
                     <button type="button" class="btn-editar" onclick="abrirModificar('<?= $item['id'] ?>', '<?= htmlspecialchars($item['nombre'], ENT_QUOTES) ?>', '<?= htmlspecialchars($item['categoria'], ENT_QUOTES) ?>', '<?= htmlspecialchars($item['unidad'], ENT_QUOTES) ?>', '<?= $item['entrada'] ?>', '<?= $item['en_uso'] ?>', '<?= $item['minimo'] ?>', '<?= $item['fecha_caducidad'] ?>')">Editar</button>
                     <?php if ($disponible > 0) { ?>
-                      <button type="button" class="btn-editar" style="background-color:#b45309;" onclick="abrirMerma('<?= $item['id'] ?>', '<?= htmlspecialchars($item['nombre'], ENT_QUOTES) ?>', '<?= $disponible ?>', '<?= htmlspecialchars($item['unidad'], ENT_QUOTES) ?>')">Merma</button>
-                    <?php } ?>
+  <button type="button" class="btn-editar" style="background-color:#b45309;" onclick="abrirMerma('<?= $item['id'] ?>', '<?= htmlspecialchars($item['nombre'], ENT_QUOTES) ?>', '<?= $disponible ?>', '<?= htmlspecialchars($item['unidad'], ENT_QUOTES) ?>')">Merma</button>
+<?php } else { ?>
+  <button type="button" class="btn-editar" disabled style="background-color:#9ca3af; opacity:0.6; cursor:not-allowed;" title="Sin stock disponible para registrar merma">Merma</button>
+<?php } ?>
+
                     <?php if ($rol_usuario === 'admin') { ?>
                       <form method="POST" style="display:inline;" onsubmit="return confirm('¿Desactivar este insumo del listado activo? (Se conservará en el historial)')">
                         <input type="hidden" name="accion" value="eliminar">
