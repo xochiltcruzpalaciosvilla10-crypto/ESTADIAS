@@ -927,7 +927,7 @@ html, body, * {
       let listaCompras = [], listaCaducar = [], filasCoincidentes = [];
 
       filas.forEach(fila => {
-        const coincideTexto = fila.dataset.nombre.includes(texto);
+        const coincideTexto = fila.dataset.nombre.startsWith(texto);
         const coincideCat = (categoriaActual === 'todas') || (fila.dataset.categoria === categoriaActual);
         const celdas = fila.querySelectorAll('td');
         const tieneMerma = parseFloat(celdas.item(4).innerText) > 0;
