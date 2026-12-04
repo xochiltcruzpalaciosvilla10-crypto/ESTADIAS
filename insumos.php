@@ -97,7 +97,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt = $conn->prepare("UPDATE inventario_insumos SET activo = 0 WHERE id = ?");
         $stmt->bind_param("i", $id);
         if ($stmt->execute() && $prev) {
-            $detalle = "Desactivó (borrado lógico) '{$prev['nombre']}' ($usuario_activo)";
+            $detalle = "Eliminó '{$prev['nombre']}' ($usuario_activo)";
             registrarKardex($conn, $id, 'BAJA_LOGICA', $detalle);
         }
         $stmt->close();
@@ -271,9 +271,197 @@ if ($resultado) {
   .content-box { box-shadow: none; padding: 0; background: #ffffff; }
   table { width: 100% !important; font-size: 11px; }
 }
+/* 1. TOTAL DE INSUMOS (CAFÉ) */
+#tabla-exportar.tema-todos thead th { background-color: #4a2e1b !important; color: #ffffff !important; }
+#tabla-exportar.tema-todos tbody tr.fila-impar { background-color: #faf5ef !important; border-bottom: 1px solid #e6d8c8 !important; }
+#tabla-exportar.tema-todos tbody tr.fila-par { background-color: #ebd9c5 !important; border-bottom: 1px solid #d9c2a9 !important; }
+#tabla-exportar.tema-todos tbody tr:hover { background-color: #d4b08c !important; }
 
+/* 2. EN ORDEN - OK (VERDE) */
+#tabla-exportar.tema-ok thead th { background-color: #15803d !important; color: #ffffff !important; }
+#tabla-exportar.tema-ok tbody tr.fila-impar { background-color: #f0fdf4 !important; border-bottom: 1px solid #d1fae5 !important; }
+#tabla-exportar.tema-ok tbody tr.fila-par { background-color: #dcfce7 !important; border-bottom: 1px solid #bbf7d0 !important; }
+#tabla-exportar.tema-ok tbody tr:hover { background-color: #86efac !important; }
+
+/* 3. STOCK BAJO (AMARILLO) */
+#tabla-exportar.tema-bajo thead th { background-color: #b45309 !important; color: #ffffff !important; }
+#tabla-exportar.tema-bajo tbody tr.fila-impar { background-color: #fffdf5 !important; border-bottom: 1px solid #fef3c7 !important; }
+#tabla-exportar.tema-bajo tbody tr.fila-par { background-color: #fef3c7 !important; border-bottom: 1px solid #fde68a !important; }
+#tabla-exportar.tema-bajo tbody tr:hover { background-color: #fde047 !important; }
+
+/* 4. SIN STOCK / CAD. (ROJO) */
+#tabla-exportar.tema-agotado thead th { background-color: #b91c1c !important; color: #ffffff !important; }
+#tabla-exportar.tema-agotado tbody tr.fila-impar { background-color: #fff8f8 !important; border-bottom: 1px solid #fee2e2 !important; }
+#tabla-exportar.tema-agotado tbody tr.fila-par { background-color: #fee2e2 !important; border-bottom: 1px solid #fecaca !important; }
+#tabla-exportar.tema-agotado tbody tr:hover { background-color: #fca5a5 !important; }
+
+/* 1. Centrar el encabezado "Acciones" y alinear los botones */
+#tabla-exportar thead th:last-child,
+#tabla-exportar tbody td:last-child {
+  text-align: center !important;
+  vertical-align: middle !important;
+}
+
+/* 2. Efecto suave y moderno al pasar el cursor por cada fila */
+#tabla-exportar tbody tr {
+  transition: background-color 0.25s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+#tabla-exportar tbody tr:hover {
+  transform: translateY(-2px); /* Levanta ligeramente la fila */
+  box-shadow: 0 4px 12px rgba(74, 46, 27, 0.14); /* Sombra elegante */
+  position: relative;
+  z-index: 2;
+}
+
+/* 3. Efecto interactivo en los botones Editar, Merma y Eliminar */
+#tabla-exportar tbody td:last-child button,
+#tabla-exportar tbody td:last-child a {
+  transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+  cursor: pointer;
+}
+
+#tabla-exportar tbody td:last-child button:hover,
+#tabla-exportar tbody td:last-child a:hover {
+  transform: scale(1.07); /* Crece un poquito al tocarlo */
+  filter: brightness(1.12); /* Brilla suavemente */
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2);
+}
+
+#tabla-exportar tbody td:last-child button:active,
+#tabla-exportar tbody td:last-child a:active {
+  transform: scale(0.96); /* Efecto de clic real al presionar */
+}
+/* =========================================================
+   MEJORAS VISUALES PARA UN INVENTARIO MODERNO Y ATRACTIVO
+   ========================================================= */
+
+/* 1. Tarjetas superiores interactivas */
+.kpi-card {
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, border-color 0.25s ease !important;
+  cursor: pointer;
+}
+.kpi-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 10px 22px rgba(74, 46, 27, 0.14) !important;
+}
+.kpi-card.kpi-activa {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(74, 46, 27, 0.18) !important;
+}
+
+/* 2. Buscador con brillo cálido al escribir */
+#buscador {
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease !important;
+}
+#buscador:focus {
+  outline: none !important;
+  border-color: #b45309 !important;
+  box-shadow: 0 0 0 4px rgba(212, 154, 53, 0.22) !important;
+  background-color: #fffdf9 !important;
+}
+
+/* 3. Animación suave de entrada para las filas de la tabla */
+@keyframes aparecerFila {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+#tabla-exportar tbody tr.fila-insumo {
+  animation: aparecerFila 0.32s ease-out both;
+}
+
+/* 4. Barra lateral y pestañas con transiciones fluidas */
+.sidebar .menu-item,
+.top-tabs .tab-btn {
+  transition: transform 0.2s ease, background-color 0.25s ease, box-shadow 0.2s ease !important;
+}
+.sidebar .menu-item:hover {
+  transform: translateX(4px); /* Se desliza un poquito a la derecha */
+}
+.top-tabs .tab-btn:hover {
+  transform: translateY(-2px);
+}
+
+/* 5. Barra de desplazamiento (Scrollbar) estilizada en tonos café */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #f5ebe0;
+  border-radius: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: #8c5a3c;
+  border-radius: 10px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #4a2e1b;
+}
+
+/* =========================================================
+   EFECTO DE CONTORNO EN LOS BOTONES DE ACCIONES
+   ========================================================= */
+#tabla-exportar tbody td:last-child button,
+#tabla-exportar tbody td:last-child a {
+  border: 2px solid transparent !important;
+  transition: all 0.25s ease !important;
+}
+
+/* Botón Editar (Contorno crema/dorado) */
+#tabla-exportar tbody td:last-child button:first-child:hover {
+  border-color: #ebd9c5 !important;
+  box-shadow: 0 0 0 3px rgba(74, 46, 27, 0.28) !important;
+}
+
+/* Botón Merma (Contorno ámbar brillante) */
+#tabla-exportar tbody td:last-child button:nth-child(2):hover {
+  border-color: #fde68a !important;
+  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.32) !important;
+}
+
+/* Botón Eliminar / Basura (Contorno rojo claro brillante) */
+#tabla-exportar tbody td:last-child button:last-child:hover,
+#tabla-exportar tbody td:last-child a:last-child:hover {
+  border-color: #fecaca !important;
+  box-shadow: 0 0 0 3px rgba(185, 28, 28, 0.32) !important;
+}
+
+/* =========================================================
+   CURSOR DE GORRO DE CHEF BRILLANTE EN TODA LA PANTALLA
+   ========================================================= */
+html, body, * {
+  cursor: none !important;
+}
+
+#chef-cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 34px;
+  height: 34px;
+  pointer-events: none;
+  z-index: 999999;
+  transform: translate(-25%, -20%);
+  filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.85)) drop-shadow(0 2px 4px rgba(74, 46, 27, 0.45));
+  transition: transform 0.14s ease-out, filter 0.14s ease-out;
+}
+
+/* Efecto al hacer clic (se inclina saludando y brilla más fuerte) */
+#chef-cursor.clic {
+  transform: translate(-25%, -20%) rotate(-18deg) scale(1.22);
+  filter: drop-shadow(0 0 12px rgba(253, 224, 71, 1)) drop-shadow(0 0 20px rgba(245, 158, 11, 0.9));
+}
 
   </style>
+
 <body>
 
   <aside class="sidebar">
@@ -301,13 +489,14 @@ if ($resultado) {
   </aside>
 
   <main class="main-area">
-    <nav class="top-tabs">
-      <button type="button" id="btn-todos" class="tab-btn activa" onclick="filtrarCategoria('todas', this)">🌾 Todos los Insumos (<?= $total ?>)</button>
-      <button type="button" class="tab-btn" onclick="filtrarCategoria('Secos y Harinas', this)">Secos y Harinas</button>
-      <button type="button" class="tab-btn" onclick="filtrarCategoria('Lácteos y Refrigerados', this)">Lácteos y Refrigerados</button>
-      <button type="button" class="tab-btn" onclick="filtrarCategoria('Rellenos y Decoración', this)">Rellenos y Decoración</button>
-      <button type="button" class="tab-btn" onclick="filtrarCategoria('Empaques', this)">Empaques</button>
+      <nav class="top-tabs">
+      <button type="button" id="btn-todos" class="tab-btn activa" onclick="filtrarCategoria('todas', this); cambiarTemaTabla('tema-todos')">🌾 Todos los Insumos (<?= $total ?>)</button>
+      <button type="button" class="tab-btn" onclick="filtrarCategoria('Secos y Harinas', this); cambiarTemaTabla('tema-secos')">Secos y Harinas</button>
+      <button type="button" class="tab-btn" onclick="filtrarCategoria('Lácteos y Refrigerados', this); cambiarTemaTabla('tema-lacteos')">Lácteos y Refrigerados</button>
+      <button type="button" class="tab-btn" onclick="filtrarCategoria('Rellenos y Decoración', this); cambiarTemaTabla('tema-rellenos')">Rellenos y Decoración</button>
+      <button type="button" class="tab-btn" onclick="filtrarCategoria('Empaques', this); cambiarTemaTabla('tema-empaques')">Empaques</button>
     </nav>
+
 
     <div class="kpi-grid" style="width: 100%; margin-bottom: 0.85rem;">
       <div class="kpi-card kpi-activa" onclick="filtrarEstadoKPI('todos', this)">TOTAL DE INSUMOS <span id="kpi-total">0</span></div>
@@ -333,7 +522,7 @@ if ($resultado) {
       </div>
 
       <div class="tabla-contenedor">
-        <table id="tabla-exportar">
+        <table id="tabla-exportar" class="tema-todos">
           <thead>
             <tr>
               <th>Insumo</th>
@@ -511,21 +700,56 @@ if ($resultado) {
   <div id="modal-kardex" class="modal-backdrop">
     <div class="modal-card" style="max-width: 650px;">
       <h3>📜 Bitácora de Movimientos (Kardex)</h3>
-      <div class="papel-bitacora">
+            <div class="papel-bitacora">
         <?php
         $evRes = null;
         try { $evRes = $conn->query("SELECT * FROM eventos_insumos ORDER BY id DESC LIMIT 25"); } catch (Throwable $e) {}
+        
         if ($evRes && $evRes->num_rows > 0) {
+          $fecha_actual = "";
+          $meses = ['01'=>'Ene', '02'=>'Feb', '03'=>'Mar', '04'=>'Abr', '05'=>'May', '06'=>'Jun', '07'=>'Jul', '08'=>'Ago', '09'=>'Sep', '10'=>'Oct', '11'=>'Nov', '12'=>'Dic'];
+
           while ($ev = $evRes->fetch_assoc()) {
-            $desc = htmlspecialchars($ev['detalle'] ?? json_encode($ev));
-            $fEv = htmlspecialchars($ev['fecha_evento'] ?? '');
-            echo "<div style='border-bottom:1px dashed #d6cec4;'><strong>[$fEv]</strong> $desc</div>";
+            $desc = htmlspecialchars($ev['detalle'] ?? '');
+            $fEv = $ev['fecha_evento'] ?? '';
+
+            $timestamp = strtotime($fEv);
+            $dia_clave = date('Y-m-d', $timestamp);
+            $hora = date('h:i a', $timestamp);
+
+            if ($dia_clave !== $fecha_actual) {
+              $fecha_actual = $dia_clave;
+              $dia_num = date('d', $timestamp);
+              $mes_txt = $meses[date('m', $timestamp)] ?? date('m', $timestamp);
+              $anio_num = date('Y', $timestamp);
+              $fecha_bonita = "$dia_num $mes_txt $anio_num";
+
+              if ($dia_clave === date('Y-m-d')) {
+                $titulo_fecha = "Hoy ($fecha_bonita)";
+              } elseif ($dia_clave === date('Y-m-d', strtotime('-1 day'))) {
+                $titulo_fecha = "Ayer ($fecha_bonita)";
+              } else {
+                $titulo_fecha = $fecha_bonita;
+              }
+
+              echo "<div style='font-weight: 700; color: #3e2723; margin-top: 14px; margin-bottom: 6px; padding-bottom: 3px; border-bottom: 1px solid #cbbba8; font-size: 0.92rem;'>📅 $titulo_fecha</div>";
+            }
+
+            $desc = preg_replace('/^(Eliminó|Desactivó \(borrado lógico\))/', '<strong style="color: #dc2626;">Eliminó</strong>', $desc);
+            $desc = preg_replace('/^(Agregó|Registró)/', '<strong style="color: #16a34a;">Agregó</strong>', $desc);
+            $desc = preg_replace('/^(Modificó)/', '<strong style="color: #d97706;">Modificó</strong>', $desc);
+            $desc = preg_replace('/^(Merma)/', '<strong style="color: #9333ea;">Merma</strong>', $desc);
+
+            echo "<div style='padding: 5px 0 5px 8px; border-bottom: 1px dashed #e2d9ce; font-size: 0.85rem; line-height: 1.4;'>";
+            echo " • <strong>$hora</strong> — $desc";
+            echo "</div>";
           }
         } else {
           echo "<p style='color:#78716c; text-align:center; padding:1rem;'>Aún no hay movimientos registrados. Realiza una modificación o merma para auditarlo aquí.</p>";
         }
         ?>
       </div>
+
       <div class="modal-actions" style="margin-top:1rem;">
         <button type="button" onclick="exportarKardex()" class="btn-excel" style="border:none;">📥 Descargar Bitácora (CSV)</button>
         <button type="button" onclick="cerrarKardex()">Cerrar</button>
@@ -557,9 +781,30 @@ if ($resultado) {
     let paginaActual = 1;
     const filasPorPagina = 10;
 
+    function ponerTemaTabla(tema) {
+      const tabla = document.getElementById('tabla-exportar');
+      if (!tabla) return;
+      tabla.classList.remove('tema-todos', 'tema-ok', 'tema-bajo', 'tema-agotado');
+      tabla.classList.add(tema);
+    }
+
+    function alternarModoNormal(esNormal) {
+      const primeraTarjeta = document.querySelector('.kpi-card');
+      if (primeraTarjeta && primeraTarjeta.parentElement) {
+        primeraTarjeta.parentElement.style.display = esNormal ? '' : 'none';
+      }
+      document.querySelectorAll('.top-tabs .tab-btn').forEach(btn => {
+        if (btn.id !== 'btn-todos') {
+          btn.style.display = esNormal ? '' : 'none';
+        }
+      });
+    }
+
     function filtrarCategoria(categoria, boton) {
       categoriaActual = categoria;
       vistaActual = 'todos';
+      alternarModoNormal(true);
+      ponerTemaTabla('tema-todos');
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('activa'));
       if (boton) boton.classList.add('activa');
       document.querySelectorAll('.sidebar .menu-item').forEach(b => b.classList.remove('activo'));
@@ -576,7 +821,15 @@ if ($resultado) {
     function activarVista(vista, boton) {
       vistaActual = vista;
       categoriaActual = 'todas';
+      alternarModoNormal(vista === 'todos');
+      ponerTemaTabla('tema-todos');
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('activa'));
+
+      if (vista !== 'todos') {
+        const tabTodos = document.getElementById('btn-todos');
+        if (tabTodos) tabTodos.classList.add('activa');
+      }
+
       document.querySelectorAll('.sidebar .menu-item').forEach(b => b.classList.remove('activo'));
       if (boton) boton.classList.add('activo');
       document.querySelectorAll('.kpi-card').forEach(c => c.classList.remove('kpi-activa'));
@@ -595,7 +848,13 @@ if ($resultado) {
     function filtrarMermas(boton) {
       vistaActual = 'mermas';
       categoriaActual = 'todas';
+      alternarModoNormal(false);
+      ponerTemaTabla('tema-todos');
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('activa'));
+
+      const tabTodos = document.getElementById('btn-todos');
+      if (tabTodos) tabTodos.classList.add('activa');
+
       document.querySelectorAll('.sidebar .menu-item').forEach(b => b.classList.remove('activo'));
       if (boton) boton.classList.add('activo');
       const tituloVista = document.getElementById('titulo-vista');
@@ -607,6 +866,12 @@ if ($resultado) {
       vistaActual = estado;
       document.querySelectorAll('.kpi-card').forEach(c => c.classList.remove('kpi-activa'));
       if (tarjeta) tarjeta.classList.add('kpi-activa');
+
+      if (estado === 'todos') ponerTemaTabla('tema-todos');
+      else if (estado === 'ok') ponerTemaTabla('tema-ok');
+      else if (estado === 'bajo') ponerTemaTabla('tema-bajo');
+      else if (estado === 'agotado') ponerTemaTabla('tema-agotado');
+
       aplicarFiltros(true);
     }
 
@@ -730,6 +995,15 @@ if ($resultado) {
           bannerCaducar.style.display = 'flex';
         } else { bannerCaducar.style.display = 'none'; }
       }
+
+      let indiceVisible = 0;
+      filas.forEach(fila => {
+        fila.classList.remove('fila-impar', 'fila-par');
+        if (fila.style.display !== 'none') {
+          indiceVisible++;
+          fila.classList.add(indiceVisible % 2 === 1 ? 'fila-impar' : 'fila-par');
+        }
+      });
     }
     const bus = document.getElementById('buscador');
     if (bus) bus.addEventListener('input', () => aplicarFiltros(true));
@@ -789,13 +1063,6 @@ if ($resultado) {
     function cerrarKardex() { document.getElementById('modal-kardex').style.display = 'none'; }
     function cerrarAlertasInicio() { document.getElementById('modal-alertas-inicio').style.display = 'none'; }
 
-    window.addEventListener('click', function(e) {
-      if (e.target === document.getElementById('modal-modificar')) cerrarModificar();
-      if (e.target === document.getElementById('modal-merma')) cerrarMerma();
-      if (e.target === document.getElementById('modal-kardex')) cerrarKardex();
-      if (e.target === document.getElementById('modal-alertas-inicio')) cerrarAlertasInicio();
-    });
-
     function exportarExcel() {
       let csv = [];
       const rows = document.querySelectorAll('#tabla-exportar tr');
@@ -837,6 +1104,7 @@ if ($resultado) {
     });
 
     window.addEventListener('DOMContentLoaded', () => {
+      ponerTemaTabla('tema-todos');
       aplicarFiltros(true);
 
       const bCompras = document.getElementById('banner-compras');
@@ -864,7 +1132,36 @@ if ($resultado) {
       window.addEventListener("popstate", function () { window.history.pushState({ page: 2 }, "", window.location.href); });
       window.addEventListener("pageshow", function (event) { if (event.persisted) window.location.reload(); });
     })();
-  </script>
+        // Crear el gorro de chef que sigue el cursor
+    (function () {
+      const gorro = document.createElement('div');
+      gorro.id = 'chef-cursor';
+      gorro.innerHTML = `
+        <svg viewBox="0 0 36 36" width="34" height="34" xmlns="http://w3.org">
+          <!-- Copa esponjosa del gorro -->
+          <path d="M10 21 C6 21, 5 15, 9 13 C8 8, 13 5, 18 7 C23 5, 28 8, 27 13 C31 15, 30 21, 26 21 Z"
+                fill="#ffffff" stroke="#4a2e1b" stroke-width="2" stroke-linejoin="round"/>
+          <!-- Banda inferior del gorro -->
+          <rect x="10" y="21" width="16" height="7" rx="1.5"
+                fill="#f7e3c6" stroke="#4a2e1b" stroke-width="2"/>
+          <!-- Líneas de pliegues -->
+          <line x1="14" y1="13" x2="14" y2="19" stroke="#8c5a3c" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="18" y1="12" x2="18" y2="19" stroke="#8c5a3c" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="22" y1="13" x2="22" y2="19" stroke="#8c5a3c" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+      `;
+      document.body.appendChild(gorro);
 
+      window.addEventListener('mousemove', (e) => {
+        gorro.style.left = e.clientX + 'px';
+        gorro.style.top = e.clientY + 'px';
+      });
+
+      window.addEventListener('mousedown', () => gorro.classList.add('clic'));
+      window.addEventListener('mouseup', () => gorro.classList.remove('clic'));
+    })();
+
+</script>
 </body>
 </html>
+

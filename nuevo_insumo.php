@@ -1,14 +1,18 @@
 <?php
+session_start();
+date_default_timezone_set('America/Mexico_City');
+
 $conn = new mysqli("localhost", "root", "", "insumos");
 if ($conn->connect_error) {
     die("Error de conexión: " . $conn->connect_error);
 }
 $conn->set_charset("utf8mb4");
 
+$usuario_activo = $_SESSION['usuario'] ?? 'Admin';
 $error = "";
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $nombre = trim($_POST['nombre'] ?? '');
+    $nombre = mb_convert_case(trim($_POST['nombre'] ?? ''), MB_CASE_TITLE, "UTF-8");
     $categoria = $_POST['categoria'] ?? 'Secos y Harinas';
     $unidad = $_POST['unidad'] ?? 'bultos';
     $entrada = floatval($_POST['entrada'] ?? 0);
@@ -17,22 +21,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $caducidad = !empty($_POST['fecha_caducidad']) ? $_POST['fecha_caducidad'] : null;
 
     if ($nombre !== '') {
-        // 1. Verificar si ya existe un insumo con el mismo nombre (sin importar mayúsculas/minúsculas)
-        $check = $conn->prepare("SELECT id FROM inventario_insumos WHERE LOWER(nombre) = LOWER(?) LIMIT 1");
+        // 1. Verificar si ya existe un insumo con el mismo nombre
+       $check = $conn->prepare("SELECT id FROM inventario_insumos WHERE LOWER(nombre) = LOWER(?) AND activo = 1 LIMIT 1");
         $check->bind_param("s", $nombre);
         $check->execute();
         $check->store_result();
 
         if ($check->num_rows > 0) {
-            // Ya existe: bloquear el guardado y preparar alerta
             $error = "⚠️ El insumo «" . htmlspecialchars($nombre) . "» ya está registrado en el inventario. Si deseas sumar más cantidad, edítalo desde la lista principal.";
             $check->close();
         } else {
-            // No existe: guardar normalmente
             $check->close();
             $stmt = $conn->prepare("INSERT INTO inventario_insumos (nombre, categoria, unidad, entrada, en_uso, minimo, fecha_caducidad) VALUES (?, ?, ?, ?, ?, ?, ?)");
             $stmt->bind_param("sssddds", $nombre, $categoria, $unidad, $entrada, $en_uso, $minimo, $caducidad);
-            $stmt->execute();
+            
+            if ($stmt->execute()) {
+                $nuevo_id = $stmt->insert_id;
+                $detalle = "Agregó '$nombre' ($usuario_activo): Entrada $entrada $unidad";
+                
+                $stmtEv = $conn->prepare("INSERT INTO eventos_insumos (insumo_id, tipo_evento, detalle, fecha_evento) VALUES (?, 'ALTA', ?, NOW())");
+                if ($stmtEv) {
+                    $stmtEv->bind_param("is", $nuevo_id, $detalle);
+                    $stmtEv->execute();
+                    $stmtEv->close();
+                }
+            }
             $stmt->close();
 
             header("Location: insumos.php");
@@ -254,6 +267,32 @@ header a:hover, header button:hover, .top-bar a:hover, .top-bar button:hover, a[
 header a:active, header button:active, .top-bar a:active, .top-bar button:active, a[href*="insumos"]:active {
   transform: scale(0.96);
 }
+/* =========================================================
+   CURSOR DE GORRO DE CHEF BRILLANTE EN TODA LA PANTALLA
+   ========================================================= */
+html, body, * {
+  cursor: none !important;
+}
+
+#chef-cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 34px;
+  height: 34px;
+  pointer-events: none;
+  z-index: 999999;
+  transform: translate(-25%, -20%);
+  filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.85)) drop-shadow(0 2px 4px rgba(74, 46, 27, 0.45));
+  transition: transform 0.14s ease-out, filter 0.14s ease-out;
+}
+
+/* Efecto al hacer clic (se inclina saludando y brilla más fuerte) */
+#chef-cursor.clic {
+  transform: translate(-25%, -20%) rotate(-18deg) scale(1.22);
+  filter: drop-shadow(0 0 12px rgba(253, 224, 71, 1)) drop-shadow(0 0 20px rgba(245, 158, 11, 0.9));
+}
+
 
   </style>
 </head>
@@ -296,26 +335,32 @@ header a:active, header button:active, .top-bar a:active, .top-bar button:active
         <div class="campo">
           <label for="unidad">Unidad de medida:</label>
           <select id="unidad" name="unidad">
-            <option value="bultos">Bultos</option>
+            <option value="Bultos">Bultos</option>
             <option value="kg">Kilogramos (kg)</option>
-            <option value="L">Litros (L)</option>
-            <option value="pzas">Piezas / Huevos</option>
+            <option value="g">Gramos (g)</option>
+            <option value="Litros">Litros</option>
+            <option value="Rejas">Rejas</option>
+            <option value="Cubetas">Cubetas</option>
+            <option value="Cajas">Cajas</option>
+            <option value="Paquetes">Paquetes</option>
+            <option value="Piezas">Piezas</option>
+
           </select>
         </div>
 
         <div class="campo">
           <label for="entrada">Entrada:</label>
-          <input type="number" id="entrada" name="entrada" value="1" step="0.01" min="0" required>
+          <input type="number" id="entrada" name="entrada" placeholder="0" step="0.01" min="0" required>
         </div>
 
         <div class="campo">
           <label for="en_uso">En uso:</label>
-          <input type="number" id="en_uso" name="en_uso" value="0" step="0.01" min="0" required>
+          <input type="number" id="en_uso" name="en_uso" placeholder="0" step="0.01" min="0">
         </div>
 
         <div class="campo">
           <label for="minimo">Stock mínimo (alerta):</label>
-          <input type="number" id="minimo" name="minimo" value="2" step="0.01" min="0" required>
+          <input type="number" id="minimo" name="minimo" placeholder="0" step="0.01" min="0" required>
         </div>
 
         <div class="campo">
@@ -356,6 +401,35 @@ inputFecha.closest('form').addEventListener('submit', function(e) {
     }
   }
 });
+    // Crear el gorro de chef que sigue el cursor
+    (function () {
+      const gorro = document.createElement('div');
+      gorro.id = 'chef-cursor';
+      gorro.innerHTML = `
+        <svg viewBox="0 0 36 36" width="34" height="34" xmlns="http://w3.org">
+          <!-- Copa esponjosa del gorro -->
+          <path d="M10 21 C6 21, 5 15, 9 13 C8 8, 13 5, 18 7 C23 5, 28 8, 27 13 C31 15, 30 21, 26 21 Z"
+                fill="#ffffff" stroke="#4a2e1b" stroke-width="2" stroke-linejoin="round"/>
+          <!-- Banda inferior del gorro -->
+          <rect x="10" y="21" width="16" height="7" rx="1.5"
+                fill="#f7e3c6" stroke="#4a2e1b" stroke-width="2"/>
+          <!-- Líneas de pliegues -->
+          <line x1="14" y1="13" x2="14" y2="19" stroke="#8c5a3c" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="18" y1="12" x2="18" y2="19" stroke="#8c5a3c" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="22" y1="13" x2="22" y2="19" stroke="#8c5a3c" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+      `;
+      document.body.appendChild(gorro);
+
+      window.addEventListener('mousemove', (e) => {
+        gorro.style.left = e.clientX + 'px';
+        gorro.style.top = e.clientY + 'px';
+      });
+
+      window.addEventListener('mousedown', () => gorro.classList.add('clic'));
+      window.addEventListener('mouseup', () => gorro.classList.remove('clic'));
+    })();
+
 </script>
 
 </body>
