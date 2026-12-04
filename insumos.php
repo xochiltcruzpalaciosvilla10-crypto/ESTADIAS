@@ -134,7 +134,7 @@ if ($resultado) {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Control de Insumos | BakeStock</title>
+  <title>BakeStock | Gestión de Inventario e Insumos</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body { height: auto !important; min-height: 100vh; overflow-y: auto !important; }
@@ -350,16 +350,48 @@ if ($resultado) {
   box-shadow: 0 6px 16px rgba(74, 46, 27, 0.18) !important;
 }
 
-/* 2. Buscador con brillo cálido al escribir */
+/* =========================================================
+   EFECTO MODERNO EN TONOS CAFÉ PARA LA BARRA DE BÚSQUEDA
+   ========================================================= */
 #buscador {
-  transition: border-color 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease !important;
+  border: 2px solid #c4a484 !important;
+  border-radius: 10px !important;
+  background-color: #ffffff !important;
+  box-shadow: 0 3px 10px rgba(74, 46, 27, 0.12) !important;
+  transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
+
+/* 1. Al pasar el gorro de chef por encima (Hover en café medio) */
+#buscador:hover {
+  border-color: #6f4427 !important;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(74, 46, 27, 0.25) !important;
+  background-color: #fdf9f5 !important;
+}
+
+/* 2. Al darle clic para escribir (Contorno e iluminado café) */
 #buscador:focus {
   outline: none !important;
-  border-color: #b45309 !important;
-  box-shadow: 0 0 0 4px rgba(212, 154, 53, 0.22) !important;
-  background-color: #fffdf9 !important;
+  border-color: #4a2e1b !important; /* Contorno café oscuro */
+  transform: translateY(-2px) scale(1.005);
+  background-color: #faf3eb !important; /* Fondo crema café suave */
+  box-shadow:
+    0 0 0 4px rgba(111, 68, 39, 0.35),   /* Halo iluminado en tono café */
+    0 8px 22px rgba(74, 46, 27, 0.30) !important;
 }
+
+/* 3. Estilo del texto de ayuda (Placeholder en café) */
+#buscador::placeholder {
+  color: #7c4d2b !important;
+  opacity: 0.78;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+#buscador:focus::placeholder {
+  opacity: 0.45;
+  transform: translateX(6px);
+}
+
 
 /* 3. Animación suave de entrada para las filas de la tabla */
 @keyframes aparecerFila {

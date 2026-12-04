@@ -60,7 +60,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Registrar Nuevo Insumo | BakeStock</title>
+  <title>BakeStock | Alta de Insumos</title>
   <link rel="stylesheet" href="nuevo_insumo.css">
     <style>
 * {
