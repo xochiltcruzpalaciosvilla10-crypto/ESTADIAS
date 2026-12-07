@@ -47,7 +47,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $unidad = $_POST['unidad'];
         $entrada = round(max(0, floatval($_POST['entrada'])), 2);
         $minimo = round(max(0, floatval($_POST['minimo'])), 2);
-        $caducidad = !empty($_POST['fecha_caducidad']) ? $_POST['fecha_caducidad'] : null;
+        $caducidad = (!empty($_POST['fecha_caducidad']) && $_POST['fecha_caducidad'] !== '0000-00-00') ? $_POST['fecha_caducidad'] : null;
 
         if ($caducidad !== null && $caducidad <= $hoy) {
             echo "<script>alert('Error: No puedes asignar una fecha de caducidad vencida o del día de hoy ($caducidad).'); window.location.href='insumos.php';</script>";
@@ -67,6 +67,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             registrarKardex($conn, $id, 'MODIFICACION', $detalle);
         }
         $stmt->close();
+    }
+
+    if ($accion === 'resurtir') {
+        $id = intval($_POST['id']);
+        $cant_nueva = round(max(0, floatval($_POST['cantidad_resurtir'])), 2);
+
+        $prev = $conn->query("SELECT nombre, unidad, entrada FROM inventario_insumos WHERE id = $id")->fetch_assoc();
+        if ($prev && $cant_nueva > 0) {
+            $nueva_entrada = round(floatval($prev['entrada']) + $cant_nueva, 2);
+
+            $stmt = $conn->prepare("UPDATE inventario_insumos SET entrada = ? WHERE id = ?");
+            $stmt->bind_param("di", $nueva_entrada, $id);
+            if ($stmt->execute()) {
+                $detalle = "Resurtido de +$cant_nueva {$prev['unidad']} en '{$prev['nombre']}' ($usuario_activo). Entrada: {$prev['entrada']} -> $nueva_entrada {$prev['unidad']}";
+                registrarKardex($conn, $id, 'RESURTIDO', $detalle);
+            }
+            $stmt->close();
+        }
     }
 
     if ($accion === 'merma') {
@@ -117,7 +135,8 @@ if ($resultado) {
     while ($fila = $resultado->fetch_assoc()) {
         $merma_fila = floatval($fila['merma'] ?? 0);
         $fila['disponible'] = round(max(0, floatval($fila['entrada']) - floatval($fila['en_uso']) - $merma_fila), 2);
-        $fila['caducado'] = (!empty($fila['fecha_caducidad']) && $fila['fecha_caducidad'] <= $hoy);
+        $tiene_fecha = (!empty($fila['fecha_caducidad']) && $fila['fecha_caducidad'] !== '0000-00-00');
+        $fila['caducado'] = ($tiene_fecha && $fila['fecha_caducidad'] <= $hoy);
         $insumos[] = $fila;
         $total++;
 
@@ -125,10 +144,11 @@ if ($resultado) {
         elseif ($fila['disponible'] <= floatval($fila['minimo'])) { $stock_bajo++; }
         else { $en_orden++; }
 
-        if (!empty($fila['fecha_caducidad']) && !$fila['caducado'] && $fila['fecha_caducidad'] <= $limite_caducidad) { $por_caducar_total++; }
+        if ($tiene_fecha && !$fila['caducado'] && $fila['fecha_caducidad'] <= $limite_caducidad) { $por_caducar_total++; }
     }
 }
 ?>
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -271,50 +291,77 @@ if ($resultado) {
   .content-box { box-shadow: none; padding: 0; background: #ffffff; }
   table { width: 100% !important; font-size: 11px; }
 }
+/* Tabla con esquinas redondeadas y sombra sutil */
+#tabla-exportar {
+  border-radius: 10px !important;
+  overflow: hidden !important;
+  box-shadow: 0 4px 14px rgba(74, 46, 27, 0.1) !important;
+}
 /* 1. TOTAL DE INSUMOS (CAFÉ) */
-#tabla-exportar.tema-todos thead th { background-color: #4a2e1b !important; color: #ffffff !important; }
+/* Encabezado fijo al desplazarte */
+#tabla-exportar thead th {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 5 !important;
+  letter-spacing: 0.4px;
+}
 #tabla-exportar.tema-todos tbody tr.fila-impar { background-color: #faf5ef !important; border-bottom: 1px solid #e6d8c8 !important; }
 #tabla-exportar.tema-todos tbody tr.fila-par { background-color: #ebd9c5 !important; border-bottom: 1px solid #d9c2a9 !important; }
-#tabla-exportar.tema-todos tbody tr:hover { background-color: #d4b08c !important; }
+#tabla-exportar.tema-todos tbody tr:hover { background-color: #e6ccb2 !important; }
 
 /* 2. EN ORDEN - OK (VERDE) */
 #tabla-exportar.tema-ok thead th { background-color: #15803d !important; color: #ffffff !important; }
 #tabla-exportar.tema-ok tbody tr.fila-impar { background-color: #f0fdf4 !important; border-bottom: 1px solid #d1fae5 !important; }
 #tabla-exportar.tema-ok tbody tr.fila-par { background-color: #dcfce7 !important; border-bottom: 1px solid #bbf7d0 !important; }
-#tabla-exportar.tema-ok tbody tr:hover { background-color: #86efac !important; }
+#tabla-exportar.tema-ok tbody tr:hover { background-color: #bbf7d0 !important; }
 
 /* 3. STOCK BAJO (AMARILLO) */
 #tabla-exportar.tema-bajo thead th { background-color: #b45309 !important; color: #ffffff !important; }
 #tabla-exportar.tema-bajo tbody tr.fila-impar { background-color: #fffdf5 !important; border-bottom: 1px solid #fef3c7 !important; }
 #tabla-exportar.tema-bajo tbody tr.fila-par { background-color: #fef3c7 !important; border-bottom: 1px solid #fde68a !important; }
-#tabla-exportar.tema-bajo tbody tr:hover { background-color: #fde047 !important; }
+#tabla-exportar.tema-bajo tbody tr:hover { background-color: #fef08a !important; }
 
 /* 4. SIN STOCK / CAD. (ROJO) */
 #tabla-exportar.tema-agotado thead th { background-color: #b91c1c !important; color: #ffffff !important; }
 #tabla-exportar.tema-agotado tbody tr.fila-impar { background-color: #fff8f8 !important; border-bottom: 1px solid #fee2e2 !important; }
 #tabla-exportar.tema-agotado tbody tr.fila-par { background-color: #fee2e2 !important; border-bottom: 1px solid #fecaca !important; }
-#tabla-exportar.tema-agotado tbody tr:hover { background-color: #fca5a5 !important; }
+#tabla-exportar.tema-agotado tbody tr:hover { background-color: #fecaca !important; }
 
-/* 1. Centrar el encabezado "Acciones" y alinear los botones */
+/* Alineación perfecta de columnas */
+#tabla-exportar thead th:first-child,
+#tabla-exportar tbody td:first-child {
+  text-align: left !important;
+  padding-left: 16px !important;
+}
+
+#tabla-exportar thead th:not(:first-child):not(:last-child),
+#tabla-exportar tbody td:not(:first-child):not(:last-child) {
+  text-align: center !important;
+  vertical-align: middle !important;
+  padding-left: 8px !important;
+  padding-right: 8px !important;
+}
+
+
 #tabla-exportar thead th:last-child,
 #tabla-exportar tbody td:last-child {
   text-align: center !important;
   vertical-align: middle !important;
 }
 
-/* 2. Efecto suave y moderno al pasar el cursor por cada fila */
+/* Efecto suave y moderno al pasar el cursor por cada fila */
 #tabla-exportar tbody tr {
   transition: background-color 0.25s ease, transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 #tabla-exportar tbody tr:hover {
-  transform: translateY(-2px); /* Levanta ligeramente la fila */
-  box-shadow: 0 4px 12px rgba(74, 46, 27, 0.14); /* Sombra elegante */
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(74, 46, 27, 0.14);
   position: relative;
   z-index: 2;
 }
 
-/* 3. Efecto interactivo en los botones Editar, Merma y Eliminar */
+/* Efecto interactivo en los botones Editar, Merma y Eliminar */
 #tabla-exportar tbody td:last-child button,
 #tabla-exportar tbody td:last-child a {
   transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
@@ -323,15 +370,16 @@ if ($resultado) {
 
 #tabla-exportar tbody td:last-child button:hover,
 #tabla-exportar tbody td:last-child a:hover {
-  transform: scale(1.07); /* Crece un poquito al tocarlo */
-  filter: brightness(1.12); /* Brilla suavemente */
+  transform: scale(1.07);
+  filter: brightness(1.12);
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2);
 }
 
 #tabla-exportar tbody td:last-child button:active,
 #tabla-exportar tbody td:last-child a:active {
-  transform: scale(0.96); /* Efecto de clic real al presionar */
+  transform: scale(0.96);
 }
+
 /* =========================================================
    MEJORAS VISUALES PARA UN INVENTARIO MODERNO Y ATRACTIVO
    ========================================================= */
@@ -491,6 +539,34 @@ html, body, * {
   transform: translate(-25%, -20%) rotate(-18deg) scale(1.22);
   filter: drop-shadow(0 0 12px rgba(253, 224, 71, 1)) drop-shadow(0 0 20px rgba(245, 158, 11, 0.9));
 }
+/* =========================================================
+   ESTILO EJECUTIVO PARA IMPRESIÓN (HOJA LIMPIA)
+   ========================================================= */
+@media print {
+  .sidebar, .top-tabs, .kpi-card, .search-box, 
+  button, .btn-editar, .btn-eliminar, #chef-cursor,
+  #btn-prev, #btn-next, #texto-pagina,
+  #tabla-exportar thead th:last-child,
+  #tabla-exportar tbody td:last-child {
+    display: none !important;
+  }
+
+  .kpi-card:first-child {
+    display: none !important;
+  }
+
+  body, .main-content, .content-area {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  #tabla-exportar tbody tr.fila-insumo {
+    display: table-row !important;
+  }
+}
 
   </style>
 
@@ -498,7 +574,7 @@ html, body, * {
 
   <aside class="sidebar">
     <div>
-      <div class="brand">🥖 Pan panel</div>
+      <div class="brand">🥖 Panel BakeStock</div>
       <div class="menu-grupo">
         <div class="menu-titulo">Inventario de Insumos</div>
       </div>
@@ -549,9 +625,10 @@ html, body, * {
       </div>
 
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.65rem;">
-        <h3 class="tabla-titulo">Listado activo de Insumos</h3>
-        <span id="info-paginacion" style="font-size:0.78rem; color:#78716c; font-weight:600;"></span>
-      </div>
+        <h3 id="subtitulo-tabla" class="tabla-titulo">Listado activo de Insumos</h3>
+  <span id="info-paginacion" style="font-size:0.78rem; color:#78716c; font-weight:600;"></span>
+</div>
+
 
       <div class="tabla-contenedor">
         <table id="tabla-exportar" class="tema-todos">
@@ -580,17 +657,22 @@ html, body, * {
             <?php } else { ?>
               <?php foreach ($insumos as $item) { 
                 $disponible = $item['disponible'];
-                $caducado = $item['caducado'];
+                
+                // Validar que la fecha de caducidad sea real y no '0000-00-00'
+                $tieneFechaValida = (!empty($item['fecha_caducidad']) && $item['fecha_caducidad'] !== '0000-00-00');
+                $caducado = $tieneFechaValida ? $item['caducado'] : false;
+                
                 $agotado = $disponible <= 0;
                 $bajo = !$agotado && ($disponible <= $item['minimo']);
                 $mermaVal = floatval($item['merma'] ?? 0);
-                $porCaducar = (!$caducado && !empty($item['fecha_caducidad']) && $item['fecha_caducidad'] <= $limite_caducidad);
+                $porCaducar = (!$caducado && $tieneFechaValida && $item['fecha_caducidad'] <= $limite_caducidad);
 
                 $estadoKey = ($caducado || $agotado) ? 'agotado' : (($bajo || $porCaducar) ? 'bajo' : 'ok');
                 $necesitaCompra = ($caducado || $agotado || $bajo) ? '1' : '0';
                 $claseFila = ($caducado || $agotado) ? 'fila-agotada' : (($bajo || $porCaducar) ? 'fila-baja' : '');
                 $unidad = htmlspecialchars($item['unidad']);
                 $nombreFormateado = mb_convert_case(trim($item['nombre']), MB_CASE_TITLE, "UTF-8");
+                $fechaParaEditar = $tieneFechaValida ? $item['fecha_caducidad'] : '';
               ?>
                 <tr class="fila-insumo <?= $claseFila ?>" data-nombre="<?= strtolower(htmlspecialchars($item['nombre'])) ?>" data-categoria="<?= htmlspecialchars($item['categoria']) ?>" data-estado="<?= $estadoKey ?>" data-compra="<?= $necesitaCompra ?>" data-caducar="<?= $porCaducar ? '1' : '0' ?>">
                   <td>
@@ -610,18 +692,24 @@ html, body, * {
                     <?php } else { ?><span class="badge badge-ok">✅ OK</span><?php } ?>
                   </td>
                   <td class="num">
-                    <?php if ($item['fecha_caducidad']) { ?>
+                    <?php if ($tieneFechaValida) { ?>
                       <span style="<?= $porCaducar ? 'color:#b91c1c; font-weight:700; background:#fee2e2; padding:0.18rem 0.48rem; border-radius:0.35rem;' : 'color:#57534e;' ?>"><?= date("d/m/Y", strtotime($item['fecha_caducidad'])) ?><?= $porCaducar ? ' ⏳' : '' ?></span>
                     <?php } else { ?><span style="color:#a8a29e;">Sin fecha</span><?php } ?>
                   </td>
                   <td class="num" style="color:#57534e; font-size:0.8rem;"><?= date("d/m/Y H:i", strtotime($item['fecha_registro'])) ?></td>
                   <td class="col-accion" style="text-align: right; white-space: nowrap;">
-                    <button type="button" class="btn-editar" onclick="abrirModificar('<?= $item['id'] ?>', '<?= htmlspecialchars($item['nombre'], ENT_QUOTES) ?>', '<?= htmlspecialchars($item['categoria'], ENT_QUOTES) ?>', '<?= htmlspecialchars($item['unidad'], ENT_QUOTES) ?>', '<?= $item['entrada'] ?>', '<?= $item['en_uso'] ?>', '<?= $item['minimo'] ?>', '<?= $item['fecha_caducidad'] ?>')">Editar</button>
+                   <?php if (!$caducado && ($bajo || $agotado)) { ?>
+  <button type="button" class="btn-editar" style="background-color:#15803d;" onclick="abrirResurtir('<?= $item['id'] ?>', '<?= htmlspecialchars($item['nombre'], ENT_QUOTES) ?>', '<?= htmlspecialchars($item['unidad'], ENT_QUOTES) ?>')">+ Resurtir</button>
+<?php } else { ?>
+  <button type="button" class="btn-editar" disabled style="background-color:#9ca3af; opacity:0.45; cursor:not-allowed;" title="Este insumo tiene stock suficiente">+ Resurtir</button>
+<?php } ?>
+                    <button type="button" class="btn-editar" onclick="abrirModificar('<?= $item['id'] ?>', '<?= htmlspecialchars($item['nombre'], ENT_QUOTES) ?>', '<?= htmlspecialchars($item['categoria'], ENT_QUOTES) ?>', '<?= htmlspecialchars($item['unidad'], ENT_QUOTES) ?>', '<?= $item['entrada'] ?>', '<?= $item['en_uso'] ?>', '<?= $item['minimo'] ?>', '<?= $fechaParaEditar ?>')">Editar</button>
                     <?php if ($disponible > 0) { ?>
                       <button type="button" class="btn-editar" style="background-color:#b45309;" onclick="abrirMerma('<?= $item['id'] ?>', '<?= htmlspecialchars($item['nombre'], ENT_QUOTES) ?>', '<?= $disponible ?>', '<?= htmlspecialchars($item['unidad'], ENT_QUOTES) ?>')">Merma</button>
                     <?php } else { ?>
                       <button type="button" class="btn-editar" disabled style="background-color:#9ca3af; opacity:0.6; cursor:not-allowed;" title="Sin stock disponible para registrar merma">Merma</button>
                     <?php } ?>
+
 
                     <?php if ($rol_usuario === 'admin') { ?>
                       <form method="POST" style="display:inline;" onsubmit="return confirm('¿Desactivar este insumo del listado activo? (Se conservará en el historial)')">
@@ -635,6 +723,7 @@ html, body, * {
               <?php } ?>
             <?php } ?>
           </tbody>
+
         </table>
       </div>
 
@@ -704,7 +793,7 @@ html, body, * {
     </div>
   </div>
 
-  <div id="modal-merma" class="modal-backdrop">
+   <div id="modal-merma" class="modal-backdrop">
     <div class="modal-card">
       <h3>⚠️ Registrar Merma / Baja por Desperdicio</h3>
       <form method="POST" action="insumos.php" class="modal-form">
@@ -721,9 +810,23 @@ html, body, * {
             <option value="Ajuste de inventario físico">Ajuste de inventario físico</option>
           </select>
         </div>
+      </form>
+    </div>
+  </div>
+  <div id="modal-resurtir" class="modal-backdrop">
+    <div class="modal-card">
+      <h3 style="color:#15803d;">📦 Resurtir Insumo</h3>
+      <p id="resurtir-subtitulo" style="font-size:0.85rem; color:#57534e; margin-bottom:0.85rem;"></p>
+      <form method="POST" action="insumos.php" class="modal-form">
+        <input type="hidden" name="accion" value="resurtir">
+        <input type="hidden" name="id" id="resurtir-id">
+        <div>
+          <label>Cantidad que llegó:</label>
+          <input type="number" name="cantidad_resurtir" id="resurtir-cantidad" step="0.01" min="0.01" placeholder="Ej. 10" required>
+        </div>
         <div class="modal-actions">
-          <button type="button" onclick="cerrarMerma()">Cancelar</button>
-          <button type="submit" style="background:#b45309;">Confirmar Merma</button>
+          <button type="button" class="btn-cancelar" onclick="cerrarResurtir()">Cancelar</button>
+          <button type="submit" class="btn-guardar" style="background-color:#15803d;">Sumar al Inventario</button>
         </div>
       </form>
     </div>
@@ -807,7 +910,7 @@ html, body, * {
       </div>
     </div>
   </div>
-  <script>
+<script>
     let categoriaActual = 'todas';
     let vistaActual = 'todos';
     let paginaActual = 1;
@@ -906,15 +1009,15 @@ html, body, * {
 
       aplicarFiltros(true);
     }
-
     function cambiarPagina(delta) {
       paginaActual += delta;
       aplicarFiltros(false);
     }
-    function aplicarFiltros(resetearPagina = true) {
+
+   function aplicarFiltros(resetearPagina = true) {
       if (resetearPagina) paginaActual = 1;
       const inputBuscador = document.getElementById('buscador');
-      const texto = inputBuscador ? inputBuscador.value.toLowerCase().trim() : '';
+      const texto = inputBuscador ? inputBuscador.value.toLowerCase().trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "") : '';
       const filas = Array.from(document.querySelectorAll('.fila-insumo'));
 
       const tbody = document.querySelector('#tabla-exportar tbody');
@@ -927,7 +1030,7 @@ html, body, * {
       let listaCompras = [], listaCaducar = [], filasCoincidentes = [];
 
       filas.forEach(fila => {
-        const coincideTexto = fila.dataset.nombre.startsWith(texto);
+        const coincideTexto = fila.dataset.nombre.normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(texto);
         const coincideCat = (categoriaActual === 'todas') || (fila.dataset.categoria === categoriaActual);
         const celdas = fila.querySelectorAll('td');
         const tieneMerma = parseFloat(celdas.item(4).innerText) > 0;
@@ -973,10 +1076,35 @@ html, body, * {
 
       const inicio = (paginaActual - 1) * filasPorPagina;
       const fin = inicio + filasPorPagina;
-      filasCoincidentes.forEach((fila, idx) => { fila.style.display = (idx >= inicio && idx < fin) ? '' : 'none'; });
+      let visiblesEnPagina = 0;
+
+      filasCoincidentes.forEach((fila, idx) => {
+        if (idx >= inicio && idx < fin) {
+          fila.style.display = '';
+          visiblesEnPagina++;
+        } else {
+          fila.style.display = 'none';
+        }
+      });
+
+      const subtituloTabla = document.getElementById('subtitulo-tabla');
+      if (subtituloTabla) {
+        const subtitulos = {
+          'todos': 'Listado activo de Insumos',
+          'compras': 'Listado de insumos por resurtir',
+          'caducar': 'Listado de insumos próximos a vencer',
+          'mermas': 'Listado de insumos con merma',
+          'ok': 'Listado de insumos con stock óptimo',
+          'bajo': 'Listado de insumos con stock bajo',
+          'agotado': 'Listado de insumos agotados o caducados'
+        };
+        subtituloTabla.textContent = subtitulos[vistaActual] || 'Listado activo de Insumos';
+      }
 
       const infoPaginacion = document.getElementById('info-paginacion');
-      if (infoPaginacion) infoPaginacion.textContent = `Mostrando ${filasCoincidentes.length} de ${filas.length}`;
+      if (infoPaginacion) {
+        infoPaginacion.textContent = `Mostrando ${visiblesEnPagina} de ${filasCoincidentes.length}`;
+      }
 
       const textoPagina = document.getElementById('texto-pagina');
       if (textoPagina) textoPagina.textContent = `Página ${paginaActual} de ${totalPaginas} (${filasCoincidentes.length} registros)`;
@@ -1059,6 +1187,24 @@ html, body, * {
     }
     function cerrarModificar() { document.getElementById('modal-modificar').style.display = 'none'; }
 
+        function validarFechaCalendario(fechaStr) {
+      if (!/^\d{2}\/\d{2}\/\d{4}$/.test(fechaStr)) return false;
+
+      const partes = fechaStr.split('/');
+      const dia = parseInt(partes[0], 10);
+      const mes = parseInt(partes[1], 10);
+      const anio = parseInt(partes[2], 10);
+
+      if (mes < 1 || mes > 12 || anio < 2024 || anio > 2100) return false;
+
+      const fechaPrueba = new Date(anio, mes - 1, dia);
+      return (
+        fechaPrueba.getFullYear() === anio &&
+        fechaPrueba.getMonth() === mes - 1 &&
+        fechaPrueba.getDate() === dia
+      );
+    }
+
     const inpModCad = document.getElementById('mod-caducidad');
     if (inpModCad) {
       inpModCad.addEventListener('input', function() {
@@ -1067,18 +1213,39 @@ html, body, * {
         else if (v.length >= 3) this.value = v.slice(0, 2) + '/' + v.slice(2);
         else this.value = v;
       });
+
       inpModCad.closest('form').addEventListener('submit', function(e) {
         const val = inpModCad.value.trim();
         if (val !== '') {
-          if (/^\d{2}\/\d{2}\/\d{4}$/.test(val)) {
-            inpModCad.value = val.split('/').reverse().join('-');
-          } else {
+          // 1. Verifica que la fecha realmente exista en el calendario
+          if (!validarFechaCalendario(val)) {
             e.preventDefault();
-            alert('Escribe una fecha válida de 8 números (ej. 15062027)');
+            alert('⚠️ Error: La fecha "' + val + '" no existe en el calendario.\nRevisa el día y el mes (ej. 15/06/2027).');
+            inpModCad.focus();
+            return;
           }
+
+          // 2. Avisa si la fecha ya está vencida antes de guardar
+          const [d, m, a] = val.split('/').map(Number);
+          const fechaIngresada = new Date(a, m - 1, d);
+          const hoy = new Date();
+          hoy.setHours(0, 0, 0, 0);
+
+          if (fechaIngresada < hoy) {
+            const confirmarVencida = confirm('⏳ Aviso: La fecha "' + val + '" ya pasó (el insumo aparecerá como CADUCADO).\n\n¿Seguro que deseas guardarla así?');
+            if (!confirmarVencida) {
+              e.preventDefault();
+              inpModCad.focus();
+              return;
+            }
+          }
+
+          // 3. Si todo está bien, la voltea para MySQL
+          inpModCad.value = val.split('/').reverse().join('-');
         }
       });
     }
+
 
     function abrirMerma(id, nombre, disponible, unidad) {
       document.getElementById('merma-id').value = id;
@@ -1090,6 +1257,19 @@ html, body, * {
       document.getElementById('modal-merma').style.display = 'flex';
     }
     function cerrarMerma() { document.getElementById('modal-merma').style.display = 'none'; }
+
+    function abrirResurtir(id, nombre, unidad) {
+  document.getElementById('resurtir-id').value = id;
+  document.getElementById('resurtir-subtitulo').textContent = `¿Cuántos ${unidad} de "${nombre}" acaban de llegar?`;
+  const inputCant = document.getElementById('resurtir-cantidad');
+  inputCant.value = '';
+  document.getElementById('modal-resurtir').style.display = 'flex';
+  setTimeout(() => inputCant.focus(), 100);
+}
+
+function cerrarResurtir() {
+  document.getElementById('modal-resurtir').style.display = 'none';
+}
 
     function abrirKardex() { document.getElementById('modal-kardex').style.display = 'flex'; }
     function cerrarKardex() { document.getElementById('modal-kardex').style.display = 'none'; }
@@ -1125,7 +1305,6 @@ html, body, * {
       a.href = URL.createObjectURL(blob);
       a.click();
     }
-
     document.querySelectorAll('.modal-form, form').forEach(f => {
       f.addEventListener('submit', () => {
         const tabActiva = document.querySelector('.tab-btn.activa');
@@ -1164,19 +1343,17 @@ html, body, * {
       window.addEventListener("popstate", function () { window.history.pushState({ page: 2 }, "", window.location.href); });
       window.addEventListener("pageshow", function (event) { if (event.persisted) window.location.reload(); });
     })();
-        // Crear el gorro de chef que sigue el cursor
+
+    // Crear el gorro de chef que sigue el cursor
     (function () {
       const gorro = document.createElement('div');
       gorro.id = 'chef-cursor';
       gorro.innerHTML = `
         <svg viewBox="0 0 36 36" width="34" height="34" xmlns="http://w3.org">
-          <!-- Copa esponjosa del gorro -->
           <path d="M10 21 C6 21, 5 15, 9 13 C8 8, 13 5, 18 7 C23 5, 28 8, 27 13 C31 15, 30 21, 26 21 Z"
                 fill="#ffffff" stroke="#4a2e1b" stroke-width="2" stroke-linejoin="round"/>
-          <!-- Banda inferior del gorro -->
           <rect x="10" y="21" width="16" height="7" rx="1.5"
                 fill="#f7e3c6" stroke="#4a2e1b" stroke-width="2"/>
-          <!-- Líneas de pliegues -->
           <line x1="14" y1="13" x2="14" y2="19" stroke="#8c5a3c" stroke-width="1.5" stroke-linecap="round"/>
           <line x1="18" y1="12" x2="18" y2="19" stroke="#8c5a3c" stroke-width="1.5" stroke-linecap="round"/>
           <line x1="22" y1="13" x2="22" y2="19" stroke="#8c5a3c" stroke-width="1.5" stroke-linecap="round"/>
@@ -1192,8 +1369,8 @@ html, body, * {
       window.addEventListener('mousedown', () => gorro.classList.add('clic'));
       window.addEventListener('mouseup', () => gorro.classList.remove('clic'));
     })();
-
 </script>
 </body>
 </html>
+
 
