@@ -554,7 +554,6 @@ html, body, * {
   .kpi-card:first-child {
     display: none !important;
   }
-
   body, .main-content, .content-area {
     background: #ffffff !important;
     margin: 0 !important;
@@ -698,18 +697,13 @@ html, body, * {
                   </td>
                   <td class="num" style="color:#57534e; font-size:0.8rem;"><?= date("d/m/Y H:i", strtotime($item['fecha_registro'])) ?></td>
                   <td class="col-accion" style="text-align: right; white-space: nowrap;">
-                   <?php if (!$caducado && ($bajo || $agotado)) { ?>
-  <button type="button" class="btn-editar" style="background-color:#15803d;" onclick="abrirResurtir('<?= $item['id'] ?>', '<?= htmlspecialchars($item['nombre'], ENT_QUOTES) ?>', '<?= htmlspecialchars($item['unidad'], ENT_QUOTES) ?>')">+ Resurtir</button>
-<?php } else { ?>
-  <button type="button" class="btn-editar" disabled style="background-color:#9ca3af; opacity:0.45; cursor:not-allowed;" title="Este insumo tiene stock suficiente">+ Resurtir</button>
-<?php } ?>
                     <button type="button" class="btn-editar" onclick="abrirModificar('<?= $item['id'] ?>', '<?= htmlspecialchars($item['nombre'], ENT_QUOTES) ?>', '<?= htmlspecialchars($item['categoria'], ENT_QUOTES) ?>', '<?= htmlspecialchars($item['unidad'], ENT_QUOTES) ?>', '<?= $item['entrada'] ?>', '<?= $item['en_uso'] ?>', '<?= $item['minimo'] ?>', '<?= $fechaParaEditar ?>')">Editar</button>
+
                     <?php if ($disponible > 0) { ?>
                       <button type="button" class="btn-editar" style="background-color:#b45309;" onclick="abrirMerma('<?= $item['id'] ?>', '<?= htmlspecialchars($item['nombre'], ENT_QUOTES) ?>', '<?= $disponible ?>', '<?= htmlspecialchars($item['unidad'], ENT_QUOTES) ?>')">Merma</button>
                     <?php } else { ?>
                       <button type="button" class="btn-editar" disabled style="background-color:#9ca3af; opacity:0.6; cursor:not-allowed;" title="Sin stock disponible para registrar merma">Merma</button>
                     <?php } ?>
-
 
                     <?php if ($rol_usuario === 'admin') { ?>
                       <form method="POST" style="display:inline;" onsubmit="return confirm('¿Desactivar este insumo del listado activo? (Se conservará en el historial)')">
@@ -720,6 +714,7 @@ html, body, * {
                     <?php } ?>
                   </td>
                 </tr>
+
               <?php } ?>
             <?php } ?>
           </tbody>
@@ -737,10 +732,11 @@ html, body, * {
 
     </div>
   </main>
-  <div id="modal-modificar" class="modal-backdrop">
+    <div id="modal-modificar" class="modal-backdrop">
     <div class="modal-card">
       <h3>✏️ Modificar Insumo</h3>
       <form method="POST" action="insumos.php" class="modal-form" autocomplete="off">
+
         <input type="hidden" name="accion" value="modificar">
         <input type="hidden" name="id" id="mod-id">
         <div>
@@ -785,10 +781,19 @@ html, body, * {
           <label for="mod-caducidad">Fecha de caducidad:</label>
           <input type="text" id="mod-caducidad" name="fecha_caducidad" placeholder="dd/mm/aaaa (ej. 15/06/2027)" maxlength="10" autocomplete="off">
         </div>
-        <div class="modal-actions">
-          <button type="button" onclick="cerrarModificar()">Cancelar</button>
-          <button type="submit">Guardar Cambios</button>
+                  <div class="modal-actions" style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; width: 100%; margin-top: 1rem;">
+          <button type="button" id="btn-resurtir-modal" style="background-color:#15803d; color:#ffffff; border:none; padding:0.6rem 1rem; border-radius:0.45rem; font-weight:700; cursor:pointer;">
+            + Resurtir
+          </button>
+
+          <div style="display: flex; gap: 0.5rem; margin-left: auto;">
+            <button type="button" onclick="cerrarModificar()">Cancelar</button>
+            <button type="submit">Guardar Cambios</button>
+          </div>
         </div>
+
+
+
       </form>
     </div>
   </div>
@@ -818,6 +823,8 @@ html, body, * {
       <h3 style="color:#15803d;">📦 Resurtir Insumo</h3>
       <p id="resurtir-subtitulo" style="font-size:0.85rem; color:#57534e; margin-bottom:0.85rem;"></p>
       <form method="POST" action="insumos.php" class="modal-form">
+      <form method="POST" action="insumos.php" class="modal-form" onsubmit="guardarVolverModificar()">
+
         <input type="hidden" name="accion" value="resurtir">
         <input type="hidden" name="id" id="resurtir-id">
         <div>
@@ -916,6 +923,13 @@ html, body, * {
     let paginaActual = 1;
     const filasPorPagina = 10;
 
+    // Muestra u oculta el botón + Resurtir según la vista
+    function actualizarVisibilidadResurtir(mostrar) {
+      document.querySelectorAll('.btn-resurtir-fila').forEach(btn => {
+        btn.style.display = mostrar ? 'inline-block' : 'none';
+      });
+    }
+
     function ponerTemaTabla(tema) {
       const tabla = document.getElementById('tabla-exportar');
       if (!tabla) return;
@@ -940,6 +954,8 @@ html, body, * {
       vistaActual = 'todos';
       alternarModoNormal(true);
       ponerTemaTabla('tema-todos');
+      actualizarVisibilidadResurtir(false);
+
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('activa'));
       if (boton) boton.classList.add('activa');
       document.querySelectorAll('.sidebar .menu-item').forEach(b => b.classList.remove('activo'));
@@ -977,6 +993,10 @@ html, body, * {
       };
       const tituloVista = document.getElementById('titulo-vista');
       if (tituloVista) tituloVista.textContent = titulos[vista] || 'Control de Insumos';
+
+      // Muestra + Resurtir SOLO en Lista de Compras
+      actualizarVisibilidadResurtir(vista === 'compras');
+
       aplicarFiltros(true);
     }
 
@@ -985,6 +1005,8 @@ html, body, * {
       categoriaActual = 'todas';
       alternarModoNormal(false);
       ponerTemaTabla('tema-todos');
+      actualizarVisibilidadResurtir(false);
+
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('activa'));
 
       const tabTodos = document.getElementById('btn-todos');
@@ -999,6 +1021,8 @@ html, body, * {
 
     function filtrarEstadoKPI(estado, tarjeta) {
       vistaActual = estado;
+      actualizarVisibilidadResurtir(false);
+
       document.querySelectorAll('.kpi-card').forEach(c => c.classList.remove('kpi-activa'));
       if (tarjeta) tarjeta.classList.add('kpi-activa');
 
@@ -1009,12 +1033,12 @@ html, body, * {
 
       aplicarFiltros(true);
     }
+
     function cambiarPagina(delta) {
       paginaActual += delta;
       aplicarFiltros(false);
     }
-
-   function aplicarFiltros(resetearPagina = true) {
+    function aplicarFiltros(resetearPagina = true) {
       if (resetearPagina) paginaActual = 1;
       const inputBuscador = document.getElementById('buscador');
       const texto = inputBuscador ? inputBuscador.value.toLowerCase().trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "") : '';
@@ -1165,10 +1189,11 @@ html, body, * {
         }
       });
     }
+
     const bus = document.getElementById('buscador');
     if (bus) bus.addEventListener('input', () => aplicarFiltros(true));
 
-    function abrirModificar(id, nombre, categoria, unidad, entrada, enUso, minimo, caducidad) {
+        function abrirModificar(id, nombre, categoria, unidad, entrada, enUso, minimo, caducidad) {
       document.getElementById('modal-modificar').style.display = 'flex';
       document.getElementById('mod-id').value = id;
       document.getElementById('mod-nombre').value = nombre;
@@ -1178,6 +1203,15 @@ html, body, * {
       document.getElementById('mod-en-uso').value = enUso;
       document.getElementById('mod-minimo').value = minimo;
 
+      // Conecta el botón verde de adentro con este insumo
+      const btnResurtirModal = document.getElementById('btn-resurtir-modal');
+      if (btnResurtirModal) {
+        btnResurtirModal.onclick = function() {
+          cerrarModificar();
+          abrirResurtir(id, nombre, unidad);
+        };
+      }
+
       let fechaMostrar = '';
       if (caducidad && caducidad.includes('-')) {
         fechaMostrar = caducidad.split('-').reverse().join('/');
@@ -1185,9 +1219,11 @@ html, body, * {
       const campoCad = document.getElementById('mod-caducidad');
       if (campoCad) campoCad.value = fechaMostrar;
     }
+
+
     function cerrarModificar() { document.getElementById('modal-modificar').style.display = 'none'; }
 
-        function validarFechaCalendario(fechaStr) {
+    function validarFechaCalendario(fechaStr) {
       if (!/^\d{2}\/\d{2}\/\d{4}$/.test(fechaStr)) return false;
 
       const partes = fechaStr.split('/');
@@ -1217,7 +1253,6 @@ html, body, * {
       inpModCad.closest('form').addEventListener('submit', function(e) {
         const val = inpModCad.value.trim();
         if (val !== '') {
-          // 1. Verifica que la fecha realmente exista en el calendario
           if (!validarFechaCalendario(val)) {
             e.preventDefault();
             alert('⚠️ Error: La fecha "' + val + '" no existe en el calendario.\nRevisa el día y el mes (ej. 15/06/2027).');
@@ -1225,7 +1260,6 @@ html, body, * {
             return;
           }
 
-          // 2. Avisa si la fecha ya está vencida antes de guardar
           const [d, m, a] = val.split('/').map(Number);
           const fechaIngresada = new Date(a, m - 1, d);
           const hoy = new Date();
@@ -1240,13 +1274,10 @@ html, body, * {
             }
           }
 
-          // 3. Si todo está bien, la voltea para MySQL
           inpModCad.value = val.split('/').reverse().join('-');
         }
       });
     }
-
-
     function abrirMerma(id, nombre, disponible, unidad) {
       document.getElementById('merma-id').value = id;
       document.getElementById('merma-nombre').value = nombre;
@@ -1256,20 +1287,31 @@ html, body, * {
       document.getElementById('label-cant-merma').textContent = `Cantidad a dar de baja (Máx: ${disponible} ${unidad}):`;
       document.getElementById('modal-merma').style.display = 'flex';
     }
+
     function cerrarMerma() { document.getElementById('modal-merma').style.display = 'none'; }
 
     function abrirResurtir(id, nombre, unidad) {
-  document.getElementById('resurtir-id').value = id;
-  document.getElementById('resurtir-subtitulo').textContent = `¿Cuántos ${unidad} de "${nombre}" acaban de llegar?`;
-  const inputCant = document.getElementById('resurtir-cantidad');
-  inputCant.value = '';
-  document.getElementById('modal-resurtir').style.display = 'flex';
-  setTimeout(() => inputCant.focus(), 100);
-}
+      document.getElementById('resurtir-id').value = id;
+      document.getElementById('resurtir-subtitulo').textContent = `¿Cuántos ${unidad} de "${nombre}" acaban de llegar?`;
+      const inputCant = document.getElementById('resurtir-cantidad');
+      inputCant.value = '';
+      document.getElementById('modal-resurtir').style.display = 'flex';
+      setTimeout(() => inputCant.focus(), 100);
+    }
 
-function cerrarResurtir() {
-  document.getElementById('modal-resurtir').style.display = 'none';
-}
+        function cerrarResurtir() {
+      document.getElementById('modal-resurtir').style.display = 'none';
+      document.getElementById('modal-modificar').style.display = 'flex';
+    }
+
+    function guardarVolverModificar() {
+      const idInsumo = document.getElementById('resurtir-id').value;
+      if (idInsumo) {
+        sessionStorage.setItem('reabrir_modificar_id', idInsumo);
+      }
+    }
+
+
 
     function abrirKardex() { document.getElementById('modal-kardex').style.display = 'flex'; }
     function cerrarKardex() { document.getElementById('modal-kardex').style.display = 'none'; }
@@ -1305,6 +1347,7 @@ function cerrarResurtir() {
       a.href = URL.createObjectURL(blob);
       a.click();
     }
+
     document.querySelectorAll('.modal-form, form').forEach(f => {
       f.addEventListener('submit', () => {
         const tabActiva = document.querySelector('.tab-btn.activa');
@@ -1372,5 +1415,3 @@ function cerrarResurtir() {
 </script>
 </body>
 </html>
-
-
