@@ -1054,7 +1054,7 @@ html, body, * {
       let listaCompras = [], listaCaducar = [], filasCoincidentes = [];
 
       filas.forEach(fila => {
-        const coincideTexto = fila.dataset.nombre.normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(texto);
+        const coincideTexto = fila.dataset.nombre.normalize("NFD").replace(/[\u0300-\u036f]/g, "").startsWith(texto);
         const coincideCat = (categoriaActual === 'todas') || (fila.dataset.categoria === categoriaActual);
         const celdas = fila.querySelectorAll('td');
         const tieneMerma = parseFloat(celdas.item(4).innerText) > 0;
