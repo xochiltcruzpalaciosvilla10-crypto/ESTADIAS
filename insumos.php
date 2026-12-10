@@ -566,6 +566,53 @@ html, body, * {
     display: table-row !important;
   }
 }
+.search-wrapper {
+  position: relative;
+  width: 100%;
+}
+
+.suggestions-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  background: #ffffff;
+  border: 1px solid #d6c7b2;
+  border-top: none;
+  border-radius: 0 0 12px 12px;
+  box-shadow: 0 8px 20px rgba(59, 36, 22, 0.15);
+  list-style: none;
+  margin: 0;
+  padding: 6px 0;
+  z-index: 999;
+  display: none; /* Oculto por defecto */
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.suggestions-dropdown li {
+  padding: 10px 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: #2b180c;
+}
+
+.suggestions-dropdown li:hover {
+  background-color: #f7efe2; /* Tono crema suave al pasar el mouse */
+}
+
+.suggestions-dropdown li .sug-icon {
+  color: #8c735b;
+  font-size: 14px;
+}
+
+.suggestions-dropdown li strong {
+  font-weight: 700;
+  color: #000;
+}
 
   </style>
 
@@ -612,7 +659,17 @@ html, body, * {
       <div class="kpi-card agotado" onclick="filtrarEstadoKPI('agotado', this)">🚫 SIN STOCK / CADUCADO <span id="kpi-agotado">0</span></div>
     </div>
 
-    <input type="text" id="buscador" class="search-bar" style="width: 100%; background: #ffffff; box-shadow: 0 10px 22px rgba(43, 26, 15, 0.16); margin-bottom: 1.15rem;" placeholder="🔍 Escribe para buscar insumo (ej. azúcar, harina, levadura)...">
+        <div class="search-wrapper" style="margin-bottom: 1.15rem;">
+      <input 
+        type="text" 
+        id="buscador" 
+        class="search-bar" 
+        style="width: 100%; background: #ffffff; box-shadow: 0 10px 22px rgba(43, 26, 15, 0.16); margin-bottom: 0;" 
+        placeholder="🔍 Escribe para buscar insumo (ej. azúcar, harina, levadura)..."
+        autocomplete="off"
+      >
+      <ul id="sugerenciasLista" class="suggestions-dropdown"></ul>
+    </div>
 
     <div class="content-box">
       <div class="panel-header">
@@ -1412,6 +1469,67 @@ html, body, * {
       window.addEventListener('mousedown', () => gorro.classList.add('clic'));
       window.addEventListener('mouseup', () => gorro.classList.remove('clic'));
     })();
+    const listaSugerencias = document.getElementById('sugerenciasLista');
+
+// Extraemos todos los nombres de los insumos de tu tabla
+const insumosDisponibles = Array.from(filasTabla).map(fila => {
+  return fila.querySelector('td').innerText.split('\n')[0].trim();
+});
+
+inputBuscador.addEventListener('input', function () {
+  const textoOriginal = this.value.trim();
+  const busqueda = normalizarTexto(textoOriginal);
+  
+  listaSugerencias.innerHTML = '';
+
+  // 1. Filtrar la tabla por letra inicial
+  filasTabla.forEach(fila => {
+    const nombreInsumo = normalizarTexto(fila.querySelector('td').innerText.split('\n')[0]);
+    fila.style.display = nombreInsumo.startsWith(busqueda) ? '' : 'none';
+  });
+
+  // 2. Mostrar sugerencias estilo YouTube si hay texto escrito
+  if (busqueda.length === 0) {
+    listaSugerencias.style.display = 'none';
+    return;
+  }
+
+  const coincidencias = insumosDisponibles.filter(nombre => 
+    normalizarTexto(nombre).startsWith(busqueda)
+  );
+
+  if (coincidencias.length > 0) {
+    coincidencias.forEach(nombre => {
+      const li = document.createElement('li');
+      // Resalta en negrita lo que falta por escribir, igual que YouTube
+      const parteEscrita = nombre.slice(0, textoOriginal.length);
+      const parteRestante = nombre.slice(textoOriginal.length);
+      
+      li.innerHTML = `<span class="sug-icon">🔍</span> <span>${parteEscrita}<strong>${parteRestante}</strong></span>`;
+      
+      // Al hacer clic en una sugerencia, rellena el buscador y filtra solo ese producto
+      li.addEventListener('click', () => {
+        inputBuscador.value = nombre;
+        listaSugerencias.style.display = 'none';
+        inputBuscador.dispatchEvent(new Event('input'));
+        listaSugerencias.style.display = 'none';
+      });
+
+      listaSugerencias.appendChild(li);
+    });
+    listaSugerencias.style.display = 'block';
+  } else {
+    listaSugerencias.style.display = 'none';
+  }
+});
+
+// Cerrar el desplegable si haces clic fuera del buscador
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.search-wrapper')) {
+    listaSugerencias.style.display = 'none';
+  }
+});
+
 </script>
 </body>
 </html>
