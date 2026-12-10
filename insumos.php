@@ -1043,7 +1043,7 @@ html, body, * {
       const inputBuscador = document.getElementById('buscador');
       const texto = inputBuscador ? inputBuscador.value.toLowerCase().trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "") : '';
       const filas = Array.from(document.querySelectorAll('.fila-insumo'));
-
+      
       const tbody = document.querySelector('#tabla-exportar tbody');
       if (tbody) {
         filas.sort((a, b) => a.dataset.nombre.localeCompare(b.dataset.nombre, 'es'));
