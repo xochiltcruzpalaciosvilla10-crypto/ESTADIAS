@@ -88,6 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     html, body, * { cursor: none !important; }
     #chef-cursor { position: fixed; top: 0; left: 0; width: 34px; height: 34px; pointer-events: none; z-index: 999999; transform: translate(-25%, -20%); filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.85)) drop-shadow(0 2px 4px rgba(74, 46, 27, 0.45)); transition: transform 0.14s ease-out, filter 0.14s ease-out; }
     #chef-cursor.clic { transform: translate(-25%, -20%) rotate(-18deg) scale(1.22); filter: drop-shadow(0 0 12px rgba(253, 224, 71, 1)) drop-shadow(0 0 20px rgba(245, 158, 11, 0.9)); }
+  
   </style>
 </head>
 <body>

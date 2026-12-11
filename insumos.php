@@ -96,6 +96,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->close();
         }
     }
+        if ($accion === 'sacar_uso') {
+        $id = intval($_POST['id']);
+        $cant_sacar = round(max(0, floatval($_POST['cantidad_sacar'])), 2);
+
+        $prev = $conn->query("SELECT nombre, unidad, entrada, en_uso, merma FROM inventario_insumos WHERE id = $id")->fetch_assoc();
+        if ($prev && $cant_sacar > 0) {
+            $disp_actual = round(max(0, floatval($prev['entrada']) - floatval($prev['en_uso']) - floatval($prev['merma'])), 2);
+            $sacar_aplicado = round(min($disp_actual, $cant_sacar), 2);
+            
+            if ($sacar_aplicado > 0) {
+                $nuevo_en_uso = round(floatval($prev['en_uso']) + $sacar_aplicado, 2);
+
+                $stmt = $conn->prepare("UPDATE inventario_insumos SET en_uso = ? WHERE id = ?");
+                $stmt->bind_param("di", $nuevo_en_uso, $id);
+                if ($stmt->execute()) {
+                    $detalle = "$usuario_activo sacó $sacar_aplicado {$prev['unidad']} de '{$prev['nombre']}' para producción (van $nuevo_en_uso {$prev['unidad']} usados).";
+                    registrarKardex($conn, $id, 'SALIDA A USO', $detalle);
+                }
+                $stmt->close();
+            }
+        }
+    }
+
 
     if ($accion === 'merma') {
         $id = intval($_POST['id']);
@@ -168,9 +191,9 @@ $kardex_res = $conn->query("SELECT * FROM eventos_insumos ORDER BY fecha_evento 
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>BakeStock | Gestión de Inventario e Insumos</title>
-  <style>
+<style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    /* 1. Fijamos la pantalla a 100vh y quitamos el scroll general */
+    /* 1. Fijamos la pantalla a 100vh y quitamos el scroll general en escritorio */
     html, body { height: 100vh !important; overflow: hidden !important; }
     body { background-color: #7c5e49 !important; color: #292524; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; display: flex !important; }
 
@@ -203,7 +226,7 @@ $kardex_res = $conn->query("SELECT * FROM eventos_insumos ORDER BY fecha_evento 
 
     /* BUSCADOR */
     .search-wrapper { position: relative; width: 100%; flex-shrink: 0; }
-    .search-bar { padding: 0.78rem 1.1rem; border-radius: 12px; border: 1px solid #d6c7b2; font-size: 0.9rem; color: #292524; outline: none; }
+    .search-bar { width: 100%; padding: 0.78rem 1.1rem; border-radius: 12px; border: 1px solid #d6c7b2; font-size: 0.9rem; color: #292524; outline: none; }
     .search-bar:focus { border-color: #b45309; }
     .suggestions-dropdown { position: absolute; top: 100%; left: 0; right: 0; background: #ffffff; border: 1px solid #d6c7b2; border-top: none; border-radius: 0 0 12px 12px; box-shadow: 0 8px 20px rgba(59, 36, 22, 0.15); list-style: none; margin: 0; padding: 6px 0; z-index: 999; display: none; max-height: 260px; overflow-y: auto; }
     .suggestions-dropdown li { padding: 10px 16px; cursor: pointer; display: flex; align-items: center; gap: 10px; font-size: 14px; color: #2b180c; }
@@ -213,15 +236,15 @@ $kardex_res = $conn->query("SELECT * FROM eventos_insumos ORDER BY fecha_evento 
     .content-box { background-color: #ffffff; border-radius: 16px; padding: 1.45rem 1.65rem; box-shadow: 0 12px 28px rgba(43, 26, 15, 0.22); flex: 1; display: flex; flex-direction: column; overflow: hidden; min-height: 0; }
     .panel-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.8rem; margin-bottom: 1.1rem; flex-shrink: 0; }
     .panel-header h1 { font-size: 1.32rem; font-weight: 800; color: #2b180c; }
-    .header-actions { display: flex; gap: 0.6rem; }
+    .header-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; }
     .btn-excel { background-color: #15803d; color: #ffffff; border: none; padding: 0.55rem 0.95rem; border-radius: 8px; font-size: 0.82rem; font-weight: 700; cursor: pointer; }
     .btn-print { background-color: #5c3a21; color: #ffffff; border: none; padding: 0.55rem 0.95rem; border-radius: 8px; font-size: 0.82rem; font-weight: 700; cursor: pointer; }
     .tabla-titulo { font-size: 0.92rem; font-weight: 700; color: #44403c; }
 
     /* TABLA Y FILAS (Aquí es donde ocurre el único scroll) */
     .tabla-contenedor { width: 100%; overflow-x: auto; overflow-y: auto; border-radius: 10px; border: 1px solid #e7ddd5; max-height: 100%; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
-    thead th { position: sticky; top: 0; z-index: 10; background-color: #382315; color: #ffffff; text-align: left; padding: 0.78rem 0.95rem; font-size: 0.78rem; font-weight: 700; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; min-width: 720px; }
+    thead th { position: sticky; top: 0; z-index: 10; background-color: #382315; color: #ffffff; text-align: left; padding: 0.78rem 0.95rem; font-size: 0.78rem; font-weight: 700; white-space: nowrap; }
     thead th.num, tbody td.num { text-align: center; }
     tbody td { padding: 0.75rem 0.95rem; border-bottom: 1px solid #efe7df; vertical-align: middle; }
     tbody tr.fila-impar { background-color: #ffffff; }
@@ -230,7 +253,7 @@ $kardex_res = $conn->query("SELECT * FROM eventos_insumos ORDER BY fecha_evento 
 
     .unit-tag { display: inline-block; background-color: #efe7df; color: #5c3a21; font-size: 0.7rem; font-weight: 700; padding: 0.12rem 0.45rem; border-radius: 5px; margin-left: 0.35rem; }
     .cat-sub { display: block; font-size: 0.73rem; color: #78716c; margin-top: 0.15rem; }
-    .badge-estado { display: inline-block; padding: 0.25rem 0.65rem; border-radius: 6px; font-size: 0.72rem; font-weight: 800; }
+    .badge-estado { display: inline-block; padding: 0.25rem 0.65rem; border-radius: 6px; font-size: 0.72rem; font-weight: 800; white-space: nowrap; }
     .estado-ok { background-color: #dcfce7; color: #15803d; }
     .estado-bajo { background-color: #fef3c7; color: #b45309; }
     .estado-agotado { background-color: #fee2e2; color: #b91c1c; }
@@ -240,7 +263,7 @@ $kardex_res = $conn->query("SELECT * FROM eventos_insumos ORDER BY fecha_evento 
     .btn-row-merma { background-color: #c2410c; color: #ffffff; border: none; padding: 0.42rem 0.78rem; border-radius: 6px; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
     .btn-row-eliminar { background-color: #b91c1c; color: #ffffff; border: none; padding: 0.42rem 0.68rem; border-radius: 6px; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
 
-   /* VISIBILIDAD DINÁMICA SEGÚN EL BOTÓN DEL PANEL */
+    /* VISIBILIDAD DINÁMICA SEGÚN EL BOTÓN DEL PANEL */
     #tabla-exportar.sin-acciones th.col-accion,
     #tabla-exportar.sin-acciones td.col-accion { display: none !important; }
     #tabla-exportar td.col-accion button,
@@ -250,13 +273,13 @@ $kardex_res = $conn->query("SELECT * FROM eventos_insumos ORDER BY fecha_evento 
     #tabla-exportar.modo-eliminar td.col-accion form,
     #tabla-exportar.modo-eliminar td.col-accion .btn-row-eliminar { display: inline-block !important; }
 
-    /* PAGINACIÓN Y MODALES (Paginación pegada hasta abajo sin que se suba) */
-    .paginacion-bar { display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding-top: 1rem; flex-shrink: 0; }
+    /* PAGINACIÓN Y MODALES */
+    .paginacion-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.6rem; margin-top: auto; padding-top: 1rem; flex-shrink: 0; }
     .btn-pag { background-color: #382315; color: #ffffff; border: none; padding: 0.48rem 0.9rem; border-radius: 8px; font-size: 0.8rem; font-weight: 700; cursor: pointer; }
     .btn-pag:disabled { background-color: #d6ccc2; color: #78716c; cursor: not-allowed; }
     .modal-overlay { position: fixed; inset: 0; background: rgba(28, 16, 8, 0.65); display: none; justify-content: center; align-items: center; z-index: 1000; padding: 1rem; }
-    .modal-box { background: #ffffff; border-radius: 14px; width: 100%; max-width: 480px; padding: 1.5rem; box-shadow: 0 20px 40px rgba(0,0,0,0.3); }
-    .modal-header { display: flex; justify-content: space-between; align-items: center; }
+    .modal-box { background: #ffffff; border-radius: 14px; width: 100%; max-width: 480px; max-height: 92vh; overflow-y: auto; padding: 1.5rem; box-shadow: 0 20px 40px rgba(0,0,0,0.3); }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
     .modal-header h2 { font-size: 1.15rem; color: #2b180c; }
     .btn-cerrar-modal { background: none; border: none; font-size: 1.3rem; cursor: pointer; color: #78716c; }
     .form-group { margin-bottom: 0.85rem; }
@@ -265,12 +288,40 @@ $kardex_res = $conn->query("SELECT * FROM eventos_insumos ORDER BY fecha_evento 
     .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
     .modal-actions { display: flex; justify-content: flex-end; gap: 0.6rem; margin-top: 1.1rem; }
 
-    @media print {
-      .sidebar, .top-tabs, .kpi-grid, .search-wrapper, .header-actions, .paginacion-bar, th.col-accion, td.col-accion { display: none !important; }
-      html, body, .main-area, .content-box, .tabla-contenedor { background: #ffffff !important; margin: 0 !important; padding: 0 !important; width: 100% !important; height: auto !important; overflow: visible !important; box-shadow: none !important; }
-      #tabla-exportar tbody tr.fila-insumo { display: table-row !important; }
-    }
-  </style>
+    /* ========================================================
+       ADAPTACIÓN RESPONSIVA (TABLETS Y CELULARES)
+       No afecta nada en computadora de escritorio (> 900px)
+       ======================================================== */
+    @media (max-width: 900px) {
+      html, body { height: auto !important; min-height: 100vh !important; overflow-y: auto !important; overflow-x: hidden !important; }
+      body { flex-direction: column !important; }
+      .sidebar { width: 100%; height: auto; border-right: none; border-bottom: 2px solid #5c3e28; padding: 1rem; }
+.menu-grupo { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.8rem; }
+.menu-titulo { width: 100%; padding-bottom: 0.25rem; }
+.menu-item { width: auto; flex: 1 1 auto; text-align: center; margin-bottom: 0; font-size: 0.8rem; padding: 0.5rem 0.65rem; }
+.sidebar-footer { display: flex; gap: 0.5rem; padding-top: 0.7rem; }
+.main-area { height: auto; overflow: visible; padding: 1rem; }
+.kpi-grid { grid-template-columns: repeat(2, 1fr); gap: 0.65rem; }
+.content-box { padding: 1.1rem; overflow: visible; min-height: 450px; }
+.tabla-contenedor { max-height: 60vh; }
+}
+@media (max-width: 540px) {
+.kpi-grid { grid-template-columns: 1fr; }
+.form-row { grid-template-columns: 1fr; }
+.panel-header { flex-direction: column; align-items: flex-start; }
+.header-actions { width: 100%; }
+.header-actions button { flex: 1; }
+}
+@media print {
+.sidebar, .top-tabs, .kpi-grid, .search-wrapper, .header-actions, .paginacion-bar, th.col-accion, td.col-accion { display: none !important; }
+html, body, .main-area, .content-box, .tabla-contenedor { background: #ffffff !important; margin: 0 !important; padding: 0 !important; width: 100% !important; height: auto !important; overflow: visible !important; box-shadow: none !important; }
+#tabla-exportar tbody tr.fila-insumo { display: table-row !important; }
+}
+  html, body, * { cursor: none !important; }
+    #chef-cursor { position: fixed; top: 0; left: 0; width: 34px; height: 34px; pointer-events: none; z-index: 999999; transform: translate(-25%, -20%); filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.85)) drop-shadow(0 2px 4px rgba(74, 46, 27, 0.45)); transition: transform 0.14s ease-out, filter 0.14s ease-out; }
+    #chef-cursor.clic { transform: translate(-25%, -20%) rotate(-18deg) scale(1.22); filter: drop-shadow(0 0 12px rgba(253, 224, 71, 1)) drop-shadow(0 0 20px rgba(245, 158, 11, 0.9)); }
+  
+</style>
 
 </head>
 <body>
@@ -515,11 +566,13 @@ $kardex_res = $conn->query("SELECT * FROM eventos_insumos ORDER BY fecha_evento 
 
         <div style="display:flex; gap:0.5rem; margin-top:0.5rem;">
           <button type="button" id="btn-resurtir-modal" class="btn-excel" style="flex:1;">+ Sumar Compra</button>
+        <button type="button" id="btn-sacar-modal" class="btn-row-merma" style="flex:1; padding: 0.55rem 0.95rem; font-size: 0.82rem; border-radius: 8px;">- Sacar a Producción</button>
         </div>
 
         <div class="modal-actions">
           <button type="button" class="btn-pag" style="background:#78716c;" onclick="cerrarModificar()">Cancelar</button>
           <button type="submit" class="btn-pag">Guardar Cambios</button>
+          
         </div>
       </form>
     </div>
@@ -547,6 +600,32 @@ $kardex_res = $conn->query("SELECT * FROM eventos_insumos ORDER BY fecha_evento 
         <div class="modal-actions">
           <button type="button" class="btn-pag" style="background:#78716c;" onclick="cerrarResurtir()">Cancelar</button>
           <button type="submit" class="btn-excel">Sumar al Inventario</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+    <!-- MODAL SACAR A PRODUCCIÓN -->
+  <div id="modal-sacar" class="modal-overlay">
+    <div class="modal-box" style="max-width: 400px;">
+      <div class="modal-header">
+        <h2>🥖 Sacar a Producción</h2>
+        <button type="button" class="btn-cerrar-modal" onclick="cerrarSacar()">&times;</button>
+      </div>
+      <form method="POST" action="insumos.php">
+        <input type="hidden" name="accion" value="sacar_uso">
+        <input type="hidden" name="id" id="sacar-id">
+        <p style="font-size:0.88rem; margin-bottom:0.85rem; color:#44403c;">
+          Insumo: <strong id="sacar-nombre"></strong><br>
+          Disponible en almacén: <strong id="sacar-disponible" style="color:#15803d;"></strong>
+        </p>
+        <div class="form-group">
+          <label>Cantidad a sacar (<span id="sacar-unidad"></span>)</label>
+          <input type="number" step="0.01" min="0.01" name="cantidad_sacar" id="sacar-input" required>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-pag" style="background:#78716c;" onclick="cerrarSacar()">Cancelar</button>
+          <button type="submit" class="btn-row-merma" style="padding: 0.55rem 0.95rem; font-size: 0.82rem; border-radius: 8px;">Confirmar Salida</button>
         </div>
       </form>
     </div>
@@ -700,7 +779,8 @@ $kardex_res = $conn->query("SELECT * FROM eventos_insumos ORDER BY fecha_evento 
     </div>
   </div>
 </div>
-  <script>
+  
+<script>
     let categoriaActual = 'todas';
     let vistaActual = 'todos';
     let paginaActual = 1;
@@ -793,7 +873,6 @@ $kardex_res = $conn->query("SELECT * FROM eventos_insumos ORDER BY fecha_evento 
       paginaActual += delta;
       aplicarFiltros(false);
     }
-
     function aplicarFiltros(resetearPagina = true) {
       if (resetearPagina) paginaActual = 1;
       const inputBuscador = document.getElementById('buscador');
@@ -918,7 +997,6 @@ $kardex_res = $conn->query("SELECT * FROM eventos_insumos ORDER BY fecha_evento 
 
     const bus = document.getElementById('buscador');
     if (bus) bus.addEventListener('input', () => aplicarFiltros(true));
-
     function abrirModificar(id, nombre, categoria, unidad, entrada, enUso, minimo, caducidad) {
       document.getElementById('modal-modificar').style.display = 'flex';
       document.getElementById('mod-id').value = id;
@@ -930,23 +1008,56 @@ $kardex_res = $conn->query("SELECT * FROM eventos_insumos ORDER BY fecha_evento 
       document.getElementById('mod-minimo').value = minimo;
       document.getElementById('mod-caducidad').value = caducidad;
 
+      let disponible = parseFloat((entrada - enUso).toFixed(2));
+      if (typeof event !== 'undefined' && event && event.target) {
+        const filaActual = event.target.closest('tr');
+        if (filaActual && filaActual.cells && filaActual.cells.item(2)) {
+          disponible = parseFloat(filaActual.cells.item(2).textContent.trim()) || 0;
+        }
+      }
+
       const btnResurtirModal = document.getElementById('btn-resurtir-modal');
       if (btnResurtirModal) {
         btnResurtirModal.onclick = function() {
           cerrarModificar();
-          abrirResurtir(id, nombre, unidad);
+          abrirResurtir(id, nombre, unidad, disponible);
+        };
+      }
+
+      const btnSacarModal = document.getElementById('btn-sacar-modal');
+      if (btnSacarModal) {
+        btnSacarModal.onclick = function() {
+          cerrarModificar();
+          abrirSacar(id, nombre, unidad, disponible);
         };
       }
     }
     function cerrarModificar() { document.getElementById('modal-modificar').style.display = 'none'; }
 
-    function abrirResurtir(id, nombre, unidad) {
+    function abrirResurtir(id, nombre, unidad, disponible) {
       document.getElementById('modal-resurtir').style.display = 'flex';
       document.getElementById('resurtir-id').value = id;
       document.getElementById('resurtir-nombre').textContent = nombre;
       document.getElementById('resurtir-unidad').textContent = unidad;
+      if (document.getElementById('resurtir-actual')) {
+        document.getElementById('resurtir-actual').textContent = disponible + ' ' + unidad;
+      }
     }
     function cerrarResurtir() { document.getElementById('modal-resurtir').style.display = 'none'; }
+
+    function abrirSacar(id, nombre, unidad, disponible) {
+      document.getElementById('modal-sacar').style.display = 'flex';
+      document.getElementById('sacar-id').value = id;
+      document.getElementById('sacar-nombre').textContent = nombre;
+      document.getElementById('sacar-unidad').textContent = unidad;
+      if (document.getElementById('sacar-disponible')) {
+        document.getElementById('sacar-disponible').textContent = disponible + ' ' + unidad;
+      }
+      if (document.getElementById('sacar-input')) {
+        document.getElementById('sacar-input').max = disponible;
+      }
+    }
+    function cerrarSacar() { document.getElementById('modal-sacar').style.display = 'none'; }
 
     function abrirMerma(id, nombre, unidad, disponible) {
       document.getElementById('modal-merma').style.display = 'flex';
@@ -972,92 +1083,85 @@ $kardex_res = $conn->query("SELECT * FROM eventos_insumos ORDER BY fecha_evento 
       a.click();
     }
 
-    document.addEventListener('DOMContentLoaded', () => aplicarFiltros(true));
-    
-    //AVISO AUTOMATICO AL ENTRAR
-    document.addEventListener("DOMContentLoaded", function() {
-    // 1. Si ya se mostró una vez desde que inició sesión, se detiene aquí y NO vuelve a salir
-    if (sessionStorage.getItem('aviso_ya_visto') === 'si') {
-        return;
-    }
+    document.addEventListener('DOMContentLoaded', function() {
+      aplicarFiltros(true);
 
-    const elementosMenu = Array.from(document.querySelectorAll('.sidebar a, .sidebar button'));
-    const itemCompras = elementosMenu.find(el => el.textContent.includes('Lista de Compras'));
-    const itemCaducar = elementosMenu.find(el => el.textContent.includes('Próximos a Caducar'));
+      if (sessionStorage.getItem('aviso_ya_visto') !== 'si') {
+        const elementosMenu = Array.from(document.querySelectorAll('.sidebar a, .sidebar button'));
+        const itemCompras = elementosMenu.find(el => el.textContent.includes('Lista de Compras'));
+        const itemCaducar = elementosMenu.find(el => el.textContent.includes('Próximos a Caducar'));
 
-    const cantCompras = itemCompras ? parseInt((itemCompras.textContent.match(/\d+/) || [0])[0]) : 0;
-    const cantCaducar = itemCaducar ? parseInt((itemCaducar.textContent.match(/\d+/) || [0])[0]) : 0;
+        const matchCompras = itemCompras ? itemCompras.textContent.match(/\d+/) : null;
+        const matchCaducar = itemCaducar ? itemCaducar.textContent.match(/\d+/) : null;
+        const cantCompras = matchCompras ? parseInt(matchCompras.at(0)) : 0;
+        const cantCaducar = matchCaducar ? parseInt(matchCaducar.at(0)) : 0;
 
-    if (cantCompras > 0 || cantCaducar > 0) {
-        const contenedor = document.getElementById('contenido-aviso-real');
-        
-        if (cantCompras > 0 && itemCompras) {
-            const divC = document.createElement('div');
-            divC.style.cssText = "background: #382315; border-left: 4px solid #ef4444; padding: 0.75rem 0.9rem; border-radius: 8px; display: flex; justify-content: space-between; align-items: center;";
-            divC.innerHTML = `
-                <div>
-                    <div style="font-weight: 700; color: #fca5a5; font-size: 0.9rem;">🛒 Comprar (${cantCompras} insumos)</div>
-                    <div style="font-size: 0.76rem; color: #d6c7b2;">Stock bajo o agotado</div>
-                </div>
-                <button type="button" id="btn-ir-compras" style="background: #dc2626; color: #fff; border: none; padding: 0.45rem 0.85rem; border-radius: 6px; font-size: 0.8rem; font-weight: 700; cursor: pointer;">Revisar</button>
-            `;
-            contenedor.appendChild(divC);
-            divC.querySelector('#btn-ir-compras').onclick = function() {
+        if (cantCompras > 0 || cantCaducar > 0) {
+          const contenedor = document.getElementById('contenido-aviso-real');
+          if (contenedor) {
+            if (cantCompras > 0 && itemCompras) {
+              const divC = document.createElement('div');
+              divC.style.cssText = "background: #382315; border-left: 4px solid #ef4444; padding: 0.75rem 0.9rem; border-radius: 8px; display: flex; justify-content: space-between; align-items: center;";
+              divC.innerHTML = `<div><div style="font-weight: 700; color: #fca5a5; font-size: 0.9rem;">🛒 Comprar (${cantCompras} insumos)</div><div style="font-size: 0.76rem; color: #d6c7b2;">Stock bajo o agotado</div></div><button type="button" id="btn-ir-compras" style="background: #dc2626; color: #fff; border: none; padding: 0.45rem 0.85rem; border-radius: 6px; font-size: 0.8rem; font-weight: 700; cursor: pointer;">Revisar</button>`;
+              contenedor.appendChild(divC);
+              divC.querySelector('#btn-ir-compras').onclick = function() {
                 document.getElementById('aviso-bake-real').style.display = 'none';
                 itemCompras.click();
-            };
-        }
+              };
+            }
 
-        if (cantCaducar > 0 && itemCaducar) {
-            const divCad = document.createElement('div');
-            divCad.style.cssText = "background: #382315; border-left: 4px solid #f59e0b; padding: 0.75rem 0.9rem; border-radius: 8px; display: flex; justify-content: space-between; align-items: center;";
-            divCad.innerHTML = `
-                <div>
-                    <div style="font-weight: 700; color: #fcd34d; font-size: 0.9rem;">⏳ Por caducar (${cantCaducar} insumos)</div>
-                    <div style="font-size: 0.76rem; color: #d6c7b2;">Revisar fechas pronto</div>
-                </div>
-                <button type="button" id="btn-ir-caducar" style="background: #d97706; color: #fff; border: none; padding: 0.45rem 0.85rem; border-radius: 6px; font-size: 0.8rem; font-weight: 700; cursor: pointer;">Revisar</button>
-            `;
-            contenedor.appendChild(divCad);
-            divCad.querySelector('#btn-ir-caducar').onclick = function() {
+            if (cantCaducar > 0 && itemCaducar) {
+              const divCad = document.createElement('div');
+              divCad.style.cssText = "background: #382315; border-left: 4px solid #f59e0b; padding: 0.75rem 0.9rem; border-radius: 8px; display: flex; justify-content: space-between; align-items: center;";
+              divCad.innerHTML = `<div><div style="font-weight: 700; color: #fcd34d; font-size: 0.9rem;">⏳ Por caducar (${cantCaducar} insumos)</div><div style="font-size: 0.76rem; color: #d6c7b2;">Revisar fechas pronto</div></div><button type="button" id="btn-ir-caducar" style="background: #d97706; color: #fff; border: none; padding: 0.45rem 0.85rem; border-radius: 6px; font-size: 0.8rem; font-weight: 700; cursor: pointer;">Revisar</button>`;
+              contenedor.appendChild(divCad);
+              divCad.querySelector('#btn-ir-caducar').onclick = function() {
                 document.getElementById('aviso-bake-real').style.display = 'none';
                 itemCaducar.click();
-            };
-        }
+              };
+            }
 
-        // Muestra el aviso centrado
-        document.getElementById('aviso-bake-real').style.display = 'flex';
-        
-        // 2. Guarda inmediatamente que YA SE MOSTRÓ para que no vuelva a salir
-        sessionStorage.setItem('aviso_ya_visto', 'si');
-    }
-
-    // 3. Limpia la memoria cuando presionen "Cerrar Sesión" para que vuelva a salir al próximo inicio de sesión
-    elementosMenu.forEach(el => {
-        if (el.textContent.includes('Cerrar Sesión')) {
-            el.addEventListener('click', () => sessionStorage.removeItem('aviso_ya_visto'));
+            const modalAviso = document.getElementById('aviso-bake-real');
+            if (modalAviso) {
+              modalAviso.style.display = 'flex';
+              sessionStorage.setItem('aviso_ya_visto', 'si');
+            }
+          }
         }
+      }
     });
-});
-// 1. Si el usuario llegó aquí usando la flecha "Atrás" o "Adelante" desde la caché, recarga a la fuerza
-  window.addEventListener("pageshow", function(event) {
-    if (event.persisted) {
-      window.location.reload();
-    }
+
+    window.addEventListener("pageshow", function(event) {
+      const nav = performance.getEntriesByType("navigation").at(0);
+      if (event.persisted || (nav && nav.type === "back_forward")) {
+        window.location.reload();
+      }
+    });
+    // 6. Gorro de chef que sigue el cursor
+(function () {
+  const gorro = document.createElement('div');
+  gorro.id = 'chef-cursor';
+  gorro.innerHTML = `
+    <svg viewBox="0 0 36 36" width="34" height="34" xmlns="http://w3.org">
+      <path d="M10 21 C6 21, 5 15, 9 13 C8 8, 13 5, 18 7 C23 5, 28 8, 27 13 C31 15, 30 21, 26 21 Z"
+            fill="#ffffff" stroke="#4a2e1b" stroke-width="2" stroke-linejoin="round"/>
+      <rect x="10" y="21" width="16" height="7" rx="1.5"
+            fill="#f7e3c6" stroke="#4a2e1b" stroke-width="2"/>
+      <line x1="14" y1="13" x2="14" y2="19" stroke="#8c5a3c" stroke-width="1.5" stroke-linecap="round"/>
+      <line x1="18" y1="12" x2="18" y2="19" stroke="#8c5a3c" stroke-width="1.5" stroke-linecap="round"/>
+      <line x1="22" y1="13" x2="22" y2="19" stroke="#8c5a3c" stroke-width="1.5" stroke-linecap="round"/>
+    </svg>
+  `;
+  document.body.appendChild(gorro);
+
+  window.addEventListener('mousemove', (e) => {
+    gorro.style.left = e.clientX + 'px';
+    gorro.style.top = e.clientY + 'px';
   });
 
-  // 2. Bloquea el botón "Atrás" del navegador en la portada/login
-  history.pushState(null, null, location.href);
-  window.onpopstate = function() {
-    history.go(1);
-  };
-    window.addEventListener("pageshow", function(event) {
-    // Detecta si la página se abrió desde la caché o usando las flechas Atrás / Adelante
-    const navegacion = performance.getEntriesByType("navigation")[0];
-    if (event.persisted || (navegacion && navegacion.type === "back_forward")) {
-      window.location.reload();
-    }
-  });
+  window.addEventListener('mousedown', () => gorro.classList.add('clic'));
+  window.addEventListener('mouseup', () => gorro.classList.remove('clic'));
+})();
   </script>
 </body>
 </html>
