@@ -209,14 +209,17 @@ $kardex_res = $conn->query("SELECT e.*, i.categoria AS cat_insumo FROM eventos_i
     body { background-color: #7c5e49 !important; color: #292524; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; display: flex !important; }
 
     /* PANEL LATERAL (Fijo, sin moverse) */
-    .sidebar { width: 245px; height: 100vh; overflow-y: auto; background-color: #382315; color: #e7ddd5; display: flex; flex-direction: column; justify-content: space-between; padding: 1.4rem 1rem; flex-shrink: 0; border-right: 1px solid #5c3e28; }
-    .brand { font-size: 1.35rem; font-weight: 800; color: #f5b942; padding: 0 0.5rem 1.15rem; border-bottom: 1px solid #5c3e28; margin-bottom: 1.2rem; }
+    .sidebar { width: 245px; height: 100vh; overflow-y: auto; background: linear-gradient(180deg, #382315 0%, #26160c 100%); color: #e7ddd5; display: flex; flex-direction: column; justify-content: space-between; padding: 1.4rem 1rem; flex-shrink: 0; border-right: 1px solid #5c3e28; box-shadow: 4px 0 20px rgba(0, 0, 0, 0.25); }
+    .brand { font-size: 1.38rem; font-weight: 900; background: linear-gradient(90deg, #f5b942, #fde68a, #f59e0b); -webkit-background-clip: text; -webkit-text-fill-color: transparent; padding: 0 0.5rem 1.15rem; border-bottom: 1px solid rgba(245, 185, 66, 0.25); margin-bottom: 1.2rem; }
     .menu-grupo { margin-bottom: 1.35rem; }
-    .menu-titulo { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #a89382; padding: 0 0.65rem 0.45rem; }
-    .menu-item { display: block; width: 100%; text-align: left; background: transparent; border: 1px solid transparent; color: #e7ddd5; padding: 0.62rem 0.75rem; border-radius: 8px; font-size: 0.86rem; font-weight: 600; text-decoration: none; cursor: pointer; margin-bottom: 0.3rem; transition: all 0.18s ease; }
-    .menu-item:hover { background-color: #4f3320; color: #ffffff; }
-    .menu-item.activa { background-color: #5c3a21; border-color: #d97706; color: #fcd34d; }
-    .sidebar-footer { border-top: 1px solid #5c3e28; padding-top: 0.9rem; }
+    .menu-titulo { font-size: 0.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; color: #a89382; padding: 0 0.65rem 0.5rem; }
+    .menu-item { position: relative; display: block; width: 100%; text-align: left; background: transparent; border: 1px solid transparent; color: #e7ddd5; padding: 0.65rem 0.85rem; border-radius: 10px; font-size: 0.86rem; font-weight: 600; text-decoration: none; margin-bottom: 0.35rem; transition: transform 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease; }
+    .menu-item:hover { background-color: rgba(245, 185, 66, 0.12); border-color: rgba(245, 185, 66, 0.35); color: #ffffff; transform: translateX(5px); }
+    .menu-item.activa { background: linear-gradient(90deg, rgba(217, 119, 6, 0.28) 0%, rgba(92, 58, 33, 0.65) 100%); border-color: #f59e0b; color: #fde68a; font-weight: 700; box-shadow: 0 4px 14px rgba(245, 158, 11, 0.22); transform: translateX(4px); }
+    .menu-item.activa::before { content: ""; position: absolute; left: 0; top: 18%; height: 64%; width: 4px; background-color: #f5b942; border-radius: 0 4px 4px 0; box-shadow: 0 0 8px #f5b942; }
+    .menu-item:active { transform: scale(0.97); }
+    .sidebar-footer { border-top: 1px solid rgba(245, 185, 66, 0.2); padding-top: 0.9rem; }
+    .sidebar-footer a:last-child:hover { background-color: rgba(220, 38, 38, 0.2); border-color: rgba(239, 68, 68, 0.5); color: #fca5a5; }
 
     /* ÁREA PRINCIPAL (Fija a la altura de la pantalla) */
     .main-area { flex: 1; padding: 1.35rem 1.75rem; display: flex; flex-direction: column; min-width: 0; height: 100vh; overflow: hidden; }
@@ -270,9 +273,26 @@ $kardex_res = $conn->query("SELECT e.*, i.categoria AS cat_insumo FROM eventos_i
     .estado-agotado { background-color: #fee2e2; color: #b91c1c; }
 
     /* BOTONES EN FILA */
-    .btn-row-editar { background-color: #462b17; color: #ffffff; border: none; padding: 0.42rem 0.78rem; border-radius: 6px; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
-    .btn-row-merma { background-color: #c2410c; color: #ffffff; border: none; padding: 0.42rem 0.78rem; border-radius: 6px; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
-    .btn-row-eliminar { background-color: #b91c1c; color: #ffffff; border: none; padding: 0.42rem 0.68rem; border-radius: 6px; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
+    /* BOTONES EN FILA (Más grandes, con relieve y brillo al pasar el cursor) */
+    .btn-row-editar { background: linear-gradient(180deg, #5c3a21 0%, #382315 100%); color: #fde68a; border: 1px solid #855834; padding: 0.52rem 0.98rem; border-radius: 9px; font-size: 0.83rem; font-weight: 800; letter-spacing: 0.02em; box-shadow: 0 3px 8px rgba(56, 35, 21, 0.25); transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease; }
+    .btn-row-editar:hover { transform: translateY(-2px); border-color: #f5b942; box-shadow: 0 6px 14px rgba(245, 185, 66, 0.35); color: #ffffff; }
+    .btn-row-merma { background: linear-gradient(180deg, #ea580c 0%, #c2410c 100%); color: #ffffff; border: 1px solid #fb923c; padding: 0.52rem 0.98rem; border-radius: 9px; font-size: 0.83rem; font-weight: 800; letter-spacing: 0.02em; box-shadow: 0 3px 8px rgba(194, 65, 12, 0.28); transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease; }
+    .btn-row-merma:hover { transform: translateY(-2px); filter: brightness(1.08); box-shadow: 0 6px 14px rgba(234, 88, 12, 0.45); }
+    .btn-row-eliminar { background: linear-gradient(180deg, #dc2626 0%, #991b1b 100%); color: #ffffff; border: 1px solid #f87171; padding: 0.52rem 0.92rem; border-radius: 9px; font-size: 0.83rem; font-weight: 800; letter-spacing: 0.02em; box-shadow: 0 3px 8px rgba(185, 28, 28, 0.28); transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease; }
+    .btn-row-eliminar:hover { transform: translateY(-2px); filter: brightness(1.08); box-shadow: 0 6px 14px rgba(220, 38, 38, 0.45); }
+    .btn-row-editar:active, .btn-row-merma:active, .btn-row-eliminar:active { transform: scale(0.95); }
+
+    /* BOTONES DE PAGINACIÓN (Anterior y Siguiente con estilo BakeStock) */
+    .btn-pag { background: linear-gradient(180deg, #4f3320 0%, #2b180c 100%); color: #fde68a; border: 1px solid #855834; padding: 0.58rem 1.15rem; border-radius: 10px; font-size: 0.85rem; font-weight: 800; box-shadow: 0 4px 10px rgba(43, 24, 12, 0.25); transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease; }
+    .btn-pag:hover:not(:disabled) { transform: translateY(-2px); border-color: #f5b942; box-shadow: 0 6px 15px rgba(245, 185, 66, 0.35); color: #ffffff; }
+    .btn-pag:active:not(:disabled) { transform: scale(0.96); }
+    .btn-pag:disabled { background: #e7ddd5; color: #a89382; border-color: #d6c7b2; box-shadow: none; }
+
+    /* SCROLLBAR PERSONALIZADO EN TONO BAKESTOCK */
+    .tabla-contenedor::-webkit-scrollbar { width: 9px; height: 9px; }
+    .tabla-contenedor::-webkit-scrollbar-track { background: #f5ebe0; border-radius: 8px; }
+    .tabla-contenedor::-webkit-scrollbar-thumb { background: #855834; border-radius: 8px; border: 2px solid #f5ebe0; }
+    .tabla-contenedor::-webkit-scrollbar-thumb:hover { background: #5c3a21; }
 
         /* VISIBILIDAD DINÁMICA SEGÚN EL BOTÓN DEL PANEL */
     #tabla-exportar.sin-acciones th.col-accion,
@@ -436,11 +456,12 @@ button, a, select, input, .kpi-card, .tab-btn, .menu-item {
             </tr>
           </thead>
           <tbody>
-            <tr id="sin-resultados" style="display: none;">
-              <td colspan="9" style="text-align: center; color: #b91c1c; background: #fee2e2; font-weight: 600; padding: 1.5rem;">
-                ⚠️ No se encontró ningún insumo que coincida con "<span id="texto-buscado"></span>".
+           <tr id="sin-resultados" style="display: none;">
+              <td colspan="9" style="text-align: center; color: #5c3a21; background: #fbf7f3; font-weight: 700; padding: 2rem; font-size: 0.92rem;">
+                <span id="mensaje-vacio-dinamico">✨ Todo en orden: no hay insumos en este apartado por el momento.</span>
               </td>
             </tr>
+
 
             <?php if (empty($insumos)) { ?>
               <tr><td colspan="9" style="text-align:center; color:#8c7a6b; padding:2.5rem;">No hay insumos registrados aún. Haz clic en <strong>"+ Nuevo Insumo"</strong> para registrar el primero.</td></tr>
@@ -1034,16 +1055,25 @@ button, a, select, input, .kpi-card, .tab-btn, .menu-item {
       const btnNext = document.getElementById('btn-next');
       if (btnNext) btnNext.disabled = (paginaActual >= totalPaginas);
 
-      const filaSinResultados = document.getElementById('sin-resultados');
+            const filaSinResultados = document.getElementById('sin-resultados');
       if (filaSinResultados) {
         if (filas.length > 0 && filasCoincidentes.length === 0) {
-          const textoBuscado = document.getElementById('texto-buscado');
-          if (textoBuscado) textoBuscado.textContent = (inputBuscador ? inputBuscador.value.trim() : '') || 'este filtro';
+          const msgVacio = document.getElementById('mensaje-vacio-dinamico');
+          const textoEscrito = inputBuscador ? inputBuscador.value.trim() : '';
+          
+          if (msgVacio) {
+            if (textoEscrito !== '') {
+              msgVacio.textContent = `🔍 No encontramos ningún insumo con el nombre "${textoEscrito}".`;
+            } else {
+              msgVacio.textContent = '✨no hay insumos en este apartado por el momento.';
+            }
+          }
           filaSinResultados.style.display = '';
         } else {
           filaSinResultados.style.display = 'none';
         }
       }
+
 
       const kpiTotal = document.getElementById('kpi-total');
       if (kpiTotal) kpiTotal.textContent = contTotal;
