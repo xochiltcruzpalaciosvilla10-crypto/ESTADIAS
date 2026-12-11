@@ -63,8 +63,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt->bind_param("sssdddsi", $nombre, $categoria, $unidad, $entrada, $en_uso, $minimo, $caducidad, $id);
         
         if ($stmt->execute() && $prev) {
-            $detalle = "Modificó '$nombre' ($usuario_activo): Entrada {$prev['entrada']} -> $entrada $unidad | Producción {$prev['en_uso']} -> $en_uso $unidad";
-            registrarKardex($conn, $id, 'MODIFICACION', $detalle);
+            $uso_antes = floatval($prev['en_uso']);
+            $diferencia_uso = round($en_uso - $uso_antes, 2);
+
+            if ($diferencia_uso > 0) {
+                $detalle = "$usuario_activo agarró $diferencia_uso $unidad de '$nombre' para trabajar (van $en_uso $unidad usados).";
+            } elseif ($diferencia_uso < 0) {
+                $devuelto = abs($diferencia_uso);
+                $detalle = "$usuario_activo regresó $devuelto $unidad de '$nombre' al almacén.";
+            } else {
+                $detalle = "$usuario_activo actualizó los datos de '$nombre'.";
+            }
+            registrarKardex($conn, $id, 'USO / AJUSTE', $detalle);
         }
         $stmt->close();
     }
@@ -80,8 +90,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt = $conn->prepare("UPDATE inventario_insumos SET entrada = ? WHERE id = ?");
             $stmt->bind_param("di", $nueva_entrada, $id);
             if ($stmt->execute()) {
-                $detalle = "Sumar compra de +$cant_nueva {$prev['unidad']} en '{$prev['nombre']}' ($usuario_activo). Entrada: {$prev['entrada']} -> $nueva_entrada {$prev['unidad']}";
-                registrarKardex($conn, $id, 'RESURTIDO', $detalle);
+                $detalle = "$usuario_activo agregó $cant_nueva {$prev['unidad']} nuevos de '{$prev['nombre']}' que llegaron de compra.";
+                registrarKardex($conn, $id, 'COMPRA', $detalle);
             }
             $stmt->close();
         }
@@ -101,7 +111,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt = $conn->prepare("UPDATE inventario_insumos SET merma = ? WHERE id = ?");
             $stmt->bind_param("di", $nueva_merma, $id);
             if ($stmt->execute()) {
-                $detalle = "Merma de $merma_aplicada {$prev['unidad']} en '{$prev['nombre']}' ($usuario_activo). Motivo: $motivo";
+                $detalle = "Se tiraron $merma_aplicada {$prev['unidad']} de '{$prev['nombre']}' (Motivo: $motivo). Registró: $usuario_activo.";
                 registrarKardex($conn, $id, 'MERMA', $detalle);
             }
             $stmt->close();
@@ -115,8 +125,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt = $conn->prepare("UPDATE inventario_insumos SET activo = 0 WHERE id = ?");
         $stmt->bind_param("i", $id);
         if ($stmt->execute() && $prev) {
-            $detalle = "Eliminó '{$prev['nombre']}' ($usuario_activo)";
-            registrarKardex($conn, $id, 'BAJA_LOGICA', $detalle);
+            $detalle = "$usuario_activo quitó '{$prev['nombre']}' de la lista del almacén.";
+            registrarKardex($conn, $id, 'ELIMINADO', $detalle);
         }
         $stmt->close();
     }
@@ -150,6 +160,8 @@ if ($resultado) {
 
 $kardex_res = $conn->query("SELECT * FROM eventos_insumos ORDER BY fecha_evento DESC LIMIT 50");
 ?>
+
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -158,11 +170,12 @@ $kardex_res = $conn->query("SELECT * FROM eventos_insumos ORDER BY fecha_evento 
   <title>BakeStock | Gestión de Inventario e Insumos</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { height: auto !important; min-height: 100vh; overflow-y: auto !important; }
-    body { background-color: #7c5e49 !important; color: #292524; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; display: flex !important; overflow-x: hidden; }
+    /* 1. Fijamos la pantalla a 100vh y quitamos el scroll general */
+    html, body { height: 100vh !important; overflow: hidden !important; }
+    body { background-color: #7c5e49 !important; color: #292524; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; display: flex !important; }
 
-    /* PANEL LATERAL */
-    .sidebar { width: 245px; min-height: 100vh; background-color: #382315; color: #e7ddd5; display: flex; flex-direction: column; justify-content: space-between; padding: 1.4rem 1rem; flex-shrink: 0; border-right: 1px solid #5c3e28; }
+    /* PANEL LATERAL (Fijo, sin moverse) */
+    .sidebar { width: 245px; height: 100vh; overflow-y: auto; background-color: #382315; color: #e7ddd5; display: flex; flex-direction: column; justify-content: space-between; padding: 1.4rem 1rem; flex-shrink: 0; border-right: 1px solid #5c3e28; }
     .brand { font-size: 1.35rem; font-weight: 800; color: #f5b942; padding: 0 0.5rem 1.15rem; border-bottom: 1px solid #5c3e28; margin-bottom: 1.2rem; }
     .menu-grupo { margin-bottom: 1.35rem; }
     .menu-titulo { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #a89382; padding: 0 0.65rem 0.45rem; }
@@ -171,15 +184,15 @@ $kardex_res = $conn->query("SELECT * FROM eventos_insumos ORDER BY fecha_evento 
     .menu-item.activa { background-color: #5c3a21; border-color: #d97706; color: #fcd34d; }
     .sidebar-footer { border-top: 1px solid #5c3e28; padding-top: 0.9rem; }
 
-    /* ÁREA PRINCIPAL */
-    .main-area { flex: 1; padding: 1.35rem 1.75rem; display: flex; flex-direction: column; min-width: 0; }
-    .top-tabs { display: flex; justify-content: center; flex-wrap: wrap; gap: 0.55rem; margin-bottom: 1.1rem; }
+    /* ÁREA PRINCIPAL (Fija a la altura de la pantalla) */
+    .main-area { flex: 1; padding: 1.35rem 1.75rem; display: flex; flex-direction: column; min-width: 0; height: 100vh; overflow: hidden; }
+    .top-tabs { display: flex; justify-content: center; flex-wrap: wrap; gap: 0.55rem; margin-bottom: 1.1rem; flex-shrink: 0; }
     .tab-btn { background-color: #4f3320; color: #e7ddd5; border: 1px solid #6e4930; padding: 0.55rem 1.05rem; border-radius: 10px; font-size: 0.84rem; font-weight: 700; cursor: pointer; transition: all 0.18s; }
     .tab-btn:hover { background-color: #634129; }
     .tab-btn.activa { background-color: #ffffff; color: #382315; border-color: #ffffff; box-shadow: 0 4px 12px rgba(0,0,0,0.18); }
 
     /* TARJETAS KPI */
-    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.85rem; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.85rem; flex-shrink: 0; }
     .kpi-card { background-color: #ffffff; border-radius: 12px; padding: 0.85rem 1.1rem; display: flex; justify-content: space-between; align-items: center; font-size: 0.78rem; font-weight: 800; color: #57534e; cursor: pointer; border: 2px solid transparent; box-shadow: 0 6px 15px rgba(43, 26, 15, 0.12); transition: transform 0.15s, border-color 0.15s; }
     .kpi-card:hover { transform: translateY(-2px); }
     .kpi-card span { background-color: #382315; color: #ffffff; padding: 0.32rem 0.68rem; border-radius: 8px; font-size: 0.92rem; }
@@ -189,26 +202,26 @@ $kardex_res = $conn->query("SELECT * FROM eventos_insumos ORDER BY fecha_evento 
     .kpi-card.agotado { color: #b91c1c; } .kpi-card.agotado span { background-color: #fee2e2; color: #b91c1c; }
 
     /* BUSCADOR */
-    .search-wrapper { position: relative; width: 100%; }
+    .search-wrapper { position: relative; width: 100%; flex-shrink: 0; }
     .search-bar { padding: 0.78rem 1.1rem; border-radius: 12px; border: 1px solid #d6c7b2; font-size: 0.9rem; color: #292524; outline: none; }
     .search-bar:focus { border-color: #b45309; }
     .suggestions-dropdown { position: absolute; top: 100%; left: 0; right: 0; background: #ffffff; border: 1px solid #d6c7b2; border-top: none; border-radius: 0 0 12px 12px; box-shadow: 0 8px 20px rgba(59, 36, 22, 0.15); list-style: none; margin: 0; padding: 6px 0; z-index: 999; display: none; max-height: 260px; overflow-y: auto; }
     .suggestions-dropdown li { padding: 10px 16px; cursor: pointer; display: flex; align-items: center; gap: 10px; font-size: 14px; color: #2b180c; }
     .suggestions-dropdown li:hover { background-color: #f7efe2; }
 
-    /* CONTENEDOR DE TABLA */
-    .content-box { background-color: #ffffff; border-radius: 16px; padding: 1.45rem 1.65rem; box-shadow: 0 12px 28px rgba(43, 26, 15, 0.22); flex: 1; display: flex; flex-direction: column; }
-    .panel-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.8rem; margin-bottom: 1.1rem; }
+    /* CONTENEDOR DE TABLA (Ajustado para contener el scroll interno) */
+    .content-box { background-color: #ffffff; border-radius: 16px; padding: 1.45rem 1.65rem; box-shadow: 0 12px 28px rgba(43, 26, 15, 0.22); flex: 1; display: flex; flex-direction: column; overflow: hidden; min-height: 0; }
+    .panel-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.8rem; margin-bottom: 1.1rem; flex-shrink: 0; }
     .panel-header h1 { font-size: 1.32rem; font-weight: 800; color: #2b180c; }
     .header-actions { display: flex; gap: 0.6rem; }
     .btn-excel { background-color: #15803d; color: #ffffff; border: none; padding: 0.55rem 0.95rem; border-radius: 8px; font-size: 0.82rem; font-weight: 700; cursor: pointer; }
     .btn-print { background-color: #5c3a21; color: #ffffff; border: none; padding: 0.55rem 0.95rem; border-radius: 8px; font-size: 0.82rem; font-weight: 700; cursor: pointer; }
     .tabla-titulo { font-size: 0.92rem; font-weight: 700; color: #44403c; }
 
-    /* TABLA Y FILAS */
-    .tabla-contenedor { width: 100%; overflow-x: auto; border-radius: 10px; border: 1px solid #e7ddd5; }
+    /* TABLA Y FILAS (Aquí es donde ocurre el único scroll) */
+    .tabla-contenedor { width: 100%; overflow-x: auto; overflow-y: auto; border-radius: 10px; border: 1px solid #e7ddd5; max-height: 100%; }
     table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
-    thead th { background-color: #382315; color: #ffffff; text-align: left; padding: 0.78rem 0.95rem; font-size: 0.78rem; font-weight: 700; }
+    thead th { position: sticky; top: 0; z-index: 10; background-color: #382315; color: #ffffff; text-align: left; padding: 0.78rem 0.95rem; font-size: 0.78rem; font-weight: 700; }
     thead th.num, tbody td.num { text-align: center; }
     tbody td { padding: 0.75rem 0.95rem; border-bottom: 1px solid #efe7df; vertical-align: middle; }
     tbody tr.fila-impar { background-color: #ffffff; }
@@ -227,22 +240,23 @@ $kardex_res = $conn->query("SELECT * FROM eventos_insumos ORDER BY fecha_evento 
     .btn-row-merma { background-color: #c2410c; color: #ffffff; border: none; padding: 0.42rem 0.78rem; border-radius: 6px; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
     .btn-row-eliminar { background-color: #b91c1c; color: #ffffff; border: none; padding: 0.42rem 0.68rem; border-radius: 6px; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
 
-    /* VISIBILIDAD DINÁMICA SEGÚN EL BOTÓN DEL PANEL */
+   /* VISIBILIDAD DINÁMICA SEGÚN EL BOTÓN DEL PANEL */
     #tabla-exportar.sin-acciones th.col-accion,
     #tabla-exportar.sin-acciones td.col-accion { display: none !important; }
     #tabla-exportar td.col-accion button,
     #tabla-exportar td.col-accion form { display: none; }
     #tabla-exportar.modo-editar td.col-accion .btn-row-editar { display: inline-block !important; }
     #tabla-exportar.modo-merma td.col-accion .btn-row-merma { display: inline-block !important; }
-    #tabla-exportar.modo-eliminar td.col-accion form { display: inline-block !important; }
+    #tabla-exportar.modo-eliminar td.col-accion form,
+    #tabla-exportar.modo-eliminar td.col-accion .btn-row-eliminar { display: inline-block !important; }
 
-    /* PAGINACIÓN Y MODALES */
-    .paginacion-bar { display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; padding-top: 0.75rem; }
+    /* PAGINACIÓN Y MODALES (Paginación pegada hasta abajo sin que se suba) */
+    .paginacion-bar { display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding-top: 1rem; flex-shrink: 0; }
     .btn-pag { background-color: #382315; color: #ffffff; border: none; padding: 0.48rem 0.9rem; border-radius: 8px; font-size: 0.8rem; font-weight: 700; cursor: pointer; }
     .btn-pag:disabled { background-color: #d6ccc2; color: #78716c; cursor: not-allowed; }
     .modal-overlay { position: fixed; inset: 0; background: rgba(28, 16, 8, 0.65); display: none; justify-content: center; align-items: center; z-index: 1000; padding: 1rem; }
     .modal-box { background: #ffffff; border-radius: 14px; width: 100%; max-width: 480px; padding: 1.5rem; box-shadow: 0 20px 40px rgba(0,0,0,0.3); }
-    .modal-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #efe7df; padding-bottom: 0.75rem; margin-bottom: 1rem; }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; }
     .modal-header h2 { font-size: 1.15rem; color: #2b180c; }
     .btn-cerrar-modal { background: none; border: none; font-size: 1.3rem; cursor: pointer; color: #78716c; }
     .form-group { margin-bottom: 0.85rem; }
@@ -253,10 +267,11 @@ $kardex_res = $conn->query("SELECT * FROM eventos_insumos ORDER BY fecha_evento 
 
     @media print {
       .sidebar, .top-tabs, .kpi-grid, .search-wrapper, .header-actions, .paginacion-bar, th.col-accion, td.col-accion { display: none !important; }
-      body, .main-area, .content-box { background: #ffffff !important; margin: 0 !important; padding: 0 !important; width: 100% !important; box-shadow: none !important; }
+      html, body, .main-area, .content-box, .tabla-contenedor { background: #ffffff !important; margin: 0 !important; padding: 0 !important; width: 100% !important; height: auto !important; overflow: visible !important; box-shadow: none !important; }
       #tabla-exportar tbody tr.fila-insumo { display: table-row !important; }
     }
   </style>
+
 </head>
 <body>
 
@@ -278,19 +293,15 @@ $kardex_res = $conn->query("SELECT * FROM eventos_insumos ORDER BY fecha_evento 
         <?php endif; ?>
         <button type="button" class="menu-item" onclick="abrirKardex()">📕 Historial (Kardex)</button>
       </div>
-      <div class="menu-grupo">
-        <div class="menu-titulo">Movimientos Rápidos</div>
-        <button type="button" id="btn-movimientos" onclick="activarVista('todos', this)" class="menu-item activa">
-          Ver inventario
-        </button>
-      </div>
     </div>
 
     <div>
-      <div class="sidebar-footer">
-        <a href="menu.php" class="menu-item">Salir a portada</a>
-        <a href="logout.php" class="menu-item" onclick="return confirm('¿Seguro que deseas cerrar sesión?')">Cerrar Sesión</a>
+            <div class="sidebar-footer">
+        <a href="#" class="menu-item" onclick="window.location.replace('menu.php'); return false;">Salir a portada</a>
+        <a href="#" class="menu-item" onclick="if(confirm('¿Seguro que deseas cerrar sesión?')) { sessionStorage.removeItem('aviso_ya_visto'); window.location.replace('logout.php'); } return false;">Cerrar Sesión</a>
       </div>
+
+
     </div>
   </aside>
 
@@ -518,15 +529,17 @@ $kardex_res = $conn->query("SELECT * FROM eventos_insumos ORDER BY fecha_evento 
   <div id="modal-resurtir" class="modal-overlay">
     <div class="modal-box" style="max-width: 400px;">
       <div class="modal-header">
-        <h2>🛒 Sumar Compra / Resurtir</h2>
+        <h2>🛒 Sumar Compra</h2>
         <button type="button" class="btn-cerrar-modal" onclick="cerrarResurtir()">&times;</button>
       </div>
       <form method="POST" action="insumos.php">
         <input type="hidden" name="accion" value="resurtir">
         <input type="hidden" name="id" id="resurtir-id">
-        <p style="font-size:0.88rem; margin-bottom:0.85rem; color:#44403c;">
-          Insumo: <strong id="resurtir-nombre"></strong>
+                <p style="font-size:0.88rem; margin-bottom:0.85rem; color:#44403c;">
+          Insumo: <strong id="resurtir-nombre"></strong><br>
+          Disponible actual: <strong id="resurtir-actual" style="color:#15803d;"></strong>
         </p>
+
         <div class="form-group">
           <label>Cantidad a agregar (<span id="resurtir-unidad"></span>)</label>
           <input type="number" step="0.01" min="0.01" name="cantidad_resurtir" required>
@@ -569,42 +582,124 @@ $kardex_res = $conn->query("SELECT * FROM eventos_insumos ORDER BY fecha_evento 
   </div>
 
   <!-- MODAL KARDEX -->
-  <div id="modal-kardex" class="modal-overlay">
-    <div class="modal-box" style="max-width: 680px; max-height: 85vh; display:flex; flex-direction:column;">
-      <div class="modal-header">
-        <h2>📕 Historial de Movimientos (Kardex)</h2>
-        <button type="button" class="btn-cerrar-modal" onclick="cerrarKardex()">&times;</button>
+  <div id="modal-kardex" class="modal-overlay" style="backdrop-filter: blur(3px);">
+  <div class="modal-box" style="max-width: 820px; width: 95%; padding: 0; overflow: hidden; border-radius: 16px; border: 1px solid #d6c7b2; display: flex; flex-direction: column; max-height: 85vh;">
+    
+    <!-- Encabezado estilo BakeStock -->
+    <div style="background-color: #382315; color: #ffffff; padding: 1.15rem 1.5rem; display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #f5b942; flex-shrink: 0;">
+      <div style="display: flex; align-items: center; gap: 0.65rem;">
+        <span style="font-size: 1.3rem;">📋</span>
+        <div>
+          <h2 style="font-size: 1.12rem; color: #f5b942; margin: 0; font-weight: 800;">Historial de Movimientos (Kardex)</h2>
+          <p style="font-size: 0.75rem; color: #e7ddd5; margin: 0;">Últimos 50 registros de actividad en almacén</p>
+        </div>
       </div>
-      <div style="overflow-y:auto; flex:1; border:1px solid #e7ddd5; border-radius:8px;">
-        <table>
+      <button type="button" onclick="document.getElementById('modal-kardex').style.display='none'" style="background: rgba(255,255,255,0.12); border: none; color: #ffffff; width: 30px; height: 30px; border-radius: 8px; font-size: 1.2rem; cursor: pointer; font-weight: bold;">&times;</button>
+    </div>
+
+    <!-- Cuerpo con scroll limpio -->
+    <div style="padding: 1.25rem 1.5rem; overflow-y: auto; flex: 1; background-color: #ffffff;">
+      <div style="border: 1px solid #e7ddd5; border-radius: 12px; overflow: hidden;">
+        <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
           <thead>
-            <tr>
-              <th>Fecha</th>
-              <th>Tipo</th>
-              <th>Detalle del Movimiento</th>
+            <tr style="background-color: #fbf7f3; border-bottom: 2px solid #e7ddd5; color: #382315;">
+              <th style="padding: 0.8rem 1rem; text-align: left; font-weight: 800; width: 145px;">Fecha y Hora</th>
+              <th style="padding: 0.8rem 1rem; text-align: center; font-weight: 800; width: 135px;">Movimiento</th>
+              <th style="padding: 0.8rem 1rem; text-align: left; font-weight: 800;">Detalle de la Acción</th>
             </tr>
           </thead>
           <tbody>
             <?php if ($kardex_res && $kardex_res->num_rows > 0): ?>
-              <?php while ($ev = $kardex_res->fetch_assoc()): ?>
-                <tr>
-                  <td style="white-space:nowrap; font-size:0.78rem; color:#78716c;"><?= date('d/m/Y H:i', strtotime($ev['fecha_evento'])) ?></td>
-                  <td><span class="unit-tag"><?= htmlspecialchars($ev['tipo_evento']) ?></span></td>
-                  <td style="font-size:0.82rem;"><?= htmlspecialchars($ev['detalle']) ?></td>
+              <?php while ($ev = $kardex_res->fetch_assoc()): 
+                $tipo = strtoupper($ev['tipo_evento']);
+                // Colores dinámicos según el tipo de movimiento
+                $bg_badge = '#efe7df'; $color_badge = '#5c3a21';
+                if (strpos($tipo, 'COMPRA') !== false || strpos($tipo, 'ALTA') !== false) {
+                    $bg_badge = '#dcfce7'; $color_badge = '#15803d';
+                } elseif (strpos($tipo, 'MERMA') !== false) {
+                    $bg_badge = '#ffedd5'; $color_badge = '#c2410c';
+                } elseif (strpos($tipo, 'BAJA') !== false || strpos($tipo, 'ELIMINA') !== false) {
+                    $bg_badge = '#fee2e2'; $color_badge = '#b91c1c';
+                } elseif (strpos($tipo, 'MODIFICA') !== false) {
+                    $bg_badge = '#fef3c7'; $color_badge = '#b45309';
+                }
+              ?>
+                <tr style="border-bottom: 1px solid #f3ece4; transition: background 0.15s;" onmouseover="this.style.background='#fbf7f3'" onmouseout="this.style.background='#ffffff'">
+                  <td style="padding: 0.85rem 1rem; color: #78716c; font-size: 0.78rem; white-space: nowrap;">
+                    <?= date('d/m/Y H:i', strtotime($ev['fecha_evento'])) ?>
+                  </td>
+                  <td style="padding: 0.85rem 1rem; text-align: center;">
+                    <span style="display: inline-block; background-color: <?= $bg_badge ?>; color: <?= $color_badge ?>; padding: 0.28rem 0.65rem; border-radius: 6px; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.03em;">
+                      <?= htmlspecialchars($tipo) ?>
+                    </span>
+                  </td>
+                  <td style="padding: 0.85rem 1rem; color: #292524; line-height: 1.4;">
+                    <?= htmlspecialchars($ev['detalle']) ?>
+                  </td>
                 </tr>
               <?php endwhile; ?>
             <?php else: ?>
-              <tr><td colspan="3" style="text-align:center; padding:1.5rem; color:#78716c;">Sin movimientos registrados aún.</td></tr>
+              <tr>
+                <td colspan="3" style="padding: 2rem; text-align: center; color: #78716c;">
+                  Aún no hay movimientos registrados en el historial.
+                </td>
+              </tr>
             <?php endif; ?>
           </tbody>
         </table>
       </div>
-      <div class="modal-actions">
-        <button type="button" class="btn-pag" onclick="cerrarKardex()">Cerrar</button>
-      </div>
+    </div>
+
+    <!-- Pie del modal -->
+    <div style="padding: 0.9rem 1.5rem; background-color: #fbf7f3; border-top: 1px solid #e7ddd5; display: flex; justify-content: flex-end; flex-shrink: 0;">
+      <button type="button" onclick="document.getElementById('modal-kardex').style.display='none'" style="background-color: #382315; color: #ffffff; border: none; padding: 0.55rem 1.35rem; border-radius: 8px; font-size: 0.85rem; font-weight: 700; cursor: pointer;">
+        Cerrar
+      </button>
+    </div>
+
+  </div>
+</div>
+<!-- MODAL DE AVISO AUTOMÁTICO AL ENTRAR -->
+<div id="modal-alerta-inicio" class="modal-overlay">
+  <div class="modal-box" style="max-width: 440px; text-align: center;">
+    <div class="modal-header" style="justify-content: center; border-bottom: 1px solid #efe7df; padding-bottom: 0.75rem; margin-bottom: 1rem;">
+      <h2 style="color: #b45309;">⚠️ Atención en Inventario</h2>
+    </div>
+    
+    <p style="font-size: 0.92rem; color: #44403c; margin-bottom: 1rem;">
+      Tienes productos que requieren revisión inmediata en la panadería:
+    </p>
+
+    <div id="lista-alertas-inicio" style="text-align: left; background: #fbf7f3; padding: 0.9rem; border-radius: 10px; border: 1px solid #e7ddd5; margin-bottom: 1.2rem; font-size: 0.88rem;">
+      <!-- Aquí JavaScript pondrá los avisos automáticamente -->
+    </div>
+
+    <div class="modal-actions" style="justify-content: center;">
+      <button type="button" class="btn-pag" onclick="cerrarAlertaInicio()">Entendido, revisar ahora</button>
     </div>
   </div>
+</div>
+<!-- AVISO AUTOMATICO AL ENTRAR -->
+<div id="aviso-bake-real" style="position: fixed; inset: 0; background: rgba(28, 16, 8, 0.72); backdrop-filter: blur(3px); z-index: 99999; display: none; justify-content: center; align-items: center; padding: 1rem; font-family: system-ui, sans-serif;">
+  <div style="width: 100%; max-width: 430px; background: #2b180c; color: #ffffff; border-radius: 16px; border: 2px solid #f5b942; box-shadow: 0 25px 50px rgba(0,0,0,0.65); overflow: hidden;">
+    <div style="padding: 1.35rem 1.5rem;">
+      
+      <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #5c3e28; padding-bottom: 0.75rem; margin-bottom: 1rem;">
+        <span style="font-size: 0.92rem; font-weight: 800; color: #f5b942; letter-spacing: 0.04em;">
+          🔔 PENDIENTES EN PANADERÍA
+        </span>
+        <button type="button" onclick="document.getElementById('aviso-bake-real').style.display='none'" style="background: #4f3320; border: none; color: #ffffff; width: 28px; height: 28px; border-radius: 6px; cursor: pointer; font-weight: bold;">&times;</button>
+      </div>
 
+      <div id="contenido-aviso-real" style="display: flex; flex-direction: column; gap: 0.8rem;"></div>
+
+      <button type="button" onclick="document.getElementById('aviso-bake-real').style.display='none'" style="width: 100%; margin-top: 1.15rem; background: #4f3320; color: #e7ddd5; border: 1px solid #6e4930; padding: 0.6rem; border-radius: 8px; font-size: 0.82rem; font-weight: 700; cursor: pointer;">
+        Continuar al inventario
+      </button>
+
+    </div>
+  </div>
+</div>
   <script>
     let categoriaActual = 'todas';
     let vistaActual = 'todos';
@@ -716,7 +811,7 @@ $kardex_res = $conn->query("SELECT * FROM eventos_insumos ORDER BY fecha_evento 
 
       filas.forEach(fila => {
         const nombreNorm = fila.dataset.nombre.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-        const coincideTexto = nombreNorm.includes(texto);
+        const coincideTexto = nombreNorm.startsWith(texto);
         const coincideCat = (categoriaActual === 'todas') || (fila.dataset.categoria === categoriaActual);
         const celdas = fila.querySelectorAll('td');
         const tieneMerma = parseFloat(celdas.item(4).innerText) > 0;
@@ -878,6 +973,91 @@ $kardex_res = $conn->query("SELECT * FROM eventos_insumos ORDER BY fecha_evento 
     }
 
     document.addEventListener('DOMContentLoaded', () => aplicarFiltros(true));
+    
+    //AVISO AUTOMATICO AL ENTRAR
+    document.addEventListener("DOMContentLoaded", function() {
+    // 1. Si ya se mostró una vez desde que inició sesión, se detiene aquí y NO vuelve a salir
+    if (sessionStorage.getItem('aviso_ya_visto') === 'si') {
+        return;
+    }
+
+    const elementosMenu = Array.from(document.querySelectorAll('.sidebar a, .sidebar button'));
+    const itemCompras = elementosMenu.find(el => el.textContent.includes('Lista de Compras'));
+    const itemCaducar = elementosMenu.find(el => el.textContent.includes('Próximos a Caducar'));
+
+    const cantCompras = itemCompras ? parseInt((itemCompras.textContent.match(/\d+/) || [0])[0]) : 0;
+    const cantCaducar = itemCaducar ? parseInt((itemCaducar.textContent.match(/\d+/) || [0])[0]) : 0;
+
+    if (cantCompras > 0 || cantCaducar > 0) {
+        const contenedor = document.getElementById('contenido-aviso-real');
+        
+        if (cantCompras > 0 && itemCompras) {
+            const divC = document.createElement('div');
+            divC.style.cssText = "background: #382315; border-left: 4px solid #ef4444; padding: 0.75rem 0.9rem; border-radius: 8px; display: flex; justify-content: space-between; align-items: center;";
+            divC.innerHTML = `
+                <div>
+                    <div style="font-weight: 700; color: #fca5a5; font-size: 0.9rem;">🛒 Comprar (${cantCompras} insumos)</div>
+                    <div style="font-size: 0.76rem; color: #d6c7b2;">Stock bajo o agotado</div>
+                </div>
+                <button type="button" id="btn-ir-compras" style="background: #dc2626; color: #fff; border: none; padding: 0.45rem 0.85rem; border-radius: 6px; font-size: 0.8rem; font-weight: 700; cursor: pointer;">Revisar</button>
+            `;
+            contenedor.appendChild(divC);
+            divC.querySelector('#btn-ir-compras').onclick = function() {
+                document.getElementById('aviso-bake-real').style.display = 'none';
+                itemCompras.click();
+            };
+        }
+
+        if (cantCaducar > 0 && itemCaducar) {
+            const divCad = document.createElement('div');
+            divCad.style.cssText = "background: #382315; border-left: 4px solid #f59e0b; padding: 0.75rem 0.9rem; border-radius: 8px; display: flex; justify-content: space-between; align-items: center;";
+            divCad.innerHTML = `
+                <div>
+                    <div style="font-weight: 700; color: #fcd34d; font-size: 0.9rem;">⏳ Por caducar (${cantCaducar} insumos)</div>
+                    <div style="font-size: 0.76rem; color: #d6c7b2;">Revisar fechas pronto</div>
+                </div>
+                <button type="button" id="btn-ir-caducar" style="background: #d97706; color: #fff; border: none; padding: 0.45rem 0.85rem; border-radius: 6px; font-size: 0.8rem; font-weight: 700; cursor: pointer;">Revisar</button>
+            `;
+            contenedor.appendChild(divCad);
+            divCad.querySelector('#btn-ir-caducar').onclick = function() {
+                document.getElementById('aviso-bake-real').style.display = 'none';
+                itemCaducar.click();
+            };
+        }
+
+        // Muestra el aviso centrado
+        document.getElementById('aviso-bake-real').style.display = 'flex';
+        
+        // 2. Guarda inmediatamente que YA SE MOSTRÓ para que no vuelva a salir
+        sessionStorage.setItem('aviso_ya_visto', 'si');
+    }
+
+    // 3. Limpia la memoria cuando presionen "Cerrar Sesión" para que vuelva a salir al próximo inicio de sesión
+    elementosMenu.forEach(el => {
+        if (el.textContent.includes('Cerrar Sesión')) {
+            el.addEventListener('click', () => sessionStorage.removeItem('aviso_ya_visto'));
+        }
+    });
+});
+// 1. Si el usuario llegó aquí usando la flecha "Atrás" o "Adelante" desde la caché, recarga a la fuerza
+  window.addEventListener("pageshow", function(event) {
+    if (event.persisted) {
+      window.location.reload();
+    }
+  });
+
+  // 2. Bloquea el botón "Atrás" del navegador en la portada/login
+  history.pushState(null, null, location.href);
+  window.onpopstate = function() {
+    history.go(1);
+  };
+    window.addEventListener("pageshow", function(event) {
+    // Detecta si la página se abrió desde la caché o usando las flechas Atrás / Adelante
+    const navegacion = performance.getEntriesByType("navigation")[0];
+    if (event.persisted || (navegacion && navegacion.type === "back_forward")) {
+      window.location.reload();
+    }
+  });
   </script>
 </body>
 </html>
