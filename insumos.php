@@ -263,13 +263,15 @@ $kardex_res = $conn->query("SELECT * FROM eventos_insumos ORDER BY fecha_evento 
     .btn-row-merma { background-color: #c2410c; color: #ffffff; border: none; padding: 0.42rem 0.78rem; border-radius: 6px; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
     .btn-row-eliminar { background-color: #b91c1c; color: #ffffff; border: none; padding: 0.42rem 0.68rem; border-radius: 6px; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
 
-    /* VISIBILIDAD DINÁMICA SEGÚN EL BOTÓN DEL PANEL */
+        /* VISIBILIDAD DINÁMICA SEGÚN EL BOTÓN DEL PANEL */
     #tabla-exportar.sin-acciones th.col-accion,
     #tabla-exportar.sin-acciones td.col-accion { display: none !important; }
     #tabla-exportar td.col-accion button,
     #tabla-exportar td.col-accion form { display: none; }
-    #tabla-exportar.modo-editar td.col-accion .btn-row-editar { display: inline-block !important; }
+    #tabla-exportar.modo-editar td.col-accion .btn-row-editar,
+    #tabla-exportar.modo-editar td.col-accion .btn-row-merma { display: inline-block !important; }
     #tabla-exportar.modo-merma td.col-accion .btn-row-merma { display: inline-block !important; }
+    #tabla-exportar.modo-eliminar td.col-accion .btn-row-merma,
     #tabla-exportar.modo-eliminar td.col-accion form,
     #tabla-exportar.modo-eliminar td.col-accion .btn-row-eliminar { display: inline-block !important; }
 
@@ -330,7 +332,6 @@ html, body, .main-area, .content-box, .tabla-contenedor { background: #ffffff !i
     <div>
       <div class="brand">🥖 Panel BakeStock</div>
       <div class="menu-grupo">
-        <div class="menu-titulo">Inventario de Insumos</div>
       </div>
       <div class="menu-grupo">
         <div class="menu-titulo">Operación Diaria</div>
@@ -786,7 +787,7 @@ html, body, .main-area, .content-box, .tabla-contenedor { background: #ffffff !i
     let paginaActual = 1;
     const filasPorPagina = 10;
 
-    function cambiarModoAccion(modo, boton) {
+        function cambiarModoAccion(modo, boton) {
       const tabla = document.getElementById('tabla-exportar');
       const titulo = document.getElementById('titulo-vista');
       const headerActions = document.querySelector('.header-actions');
@@ -803,7 +804,7 @@ html, body, .main-area, .content-box, .tabla-contenedor { background: #ffffff !i
         vistaActual = 'todos';
         if (titulo) titulo.textContent = '✏️ Modificar Insumos';
       } else if (modo === 'modo-merma') {
-        vistaActual = 'todos';
+        vistaActual = 'mermas';
         if (titulo) titulo.textContent = '🗑️ Registro y Control de Mermas';
       } else if (modo === 'modo-eliminar') {
         vistaActual = 'todos';
@@ -813,7 +814,8 @@ html, body, .main-area, .content-box, .tabla-contenedor { background: #ffffff !i
       aplicarFiltros(true);
     }
 
-    function activarVista(vista, boton) {
+
+        function activarVista(vista, boton) {
       vistaActual = vista;
       const tabla = document.getElementById('tabla-exportar');
       const titulo = document.getElementById('titulo-vista');
@@ -822,22 +824,25 @@ html, body, .main-area, .content-box, .tabla-contenedor { background: #ffffff !i
       document.querySelectorAll('.sidebar .menu-item').forEach(b => b.classList.remove('activa'));
       if (boton) boton.classList.add('activa');
 
-      tabla.classList.remove('modo-editar', 'modo-merma', 'modo-eliminar');
-      tabla.classList.add('sin-acciones');
+      tabla.classList.remove('sin-acciones', 'modo-editar', 'modo-merma', 'modo-eliminar');
 
       if (vista === 'compras') {
+        tabla.classList.add('modo-merma');
         if (titulo) titulo.textContent = '🛒 Lista de Compras (Stock Bajo, Sin Stock o Caducado)';
         if (headerActions) headerActions.style.display = 'none';
       } else if (vista === 'caducar') {
+        tabla.classList.add('modo-merma');
         if (titulo) titulo.textContent = '⏳ Insumos Próximos a Caducar (7 días)';
         if (headerActions) headerActions.style.display = 'none';
       } else {
+        tabla.classList.add('sin-acciones');
         if (titulo) titulo.textContent = 'Control de Insumos';
         if (headerActions) headerActions.style.display = 'flex';
       }
 
       aplicarFiltros(true);
     }
+
 
     function filtrarCategoria(cat, boton) {
       categoriaActual = cat;
