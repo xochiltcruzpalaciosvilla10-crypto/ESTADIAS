@@ -67,12 +67,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $diferencia_uso = round($en_uso - $uso_antes, 2);
 
             if ($diferencia_uso > 0) {
-                $detalle = "$usuario_activo agarró $diferencia_uso $unidad de '$nombre' para trabajar (van $en_uso $unidad usados).";
+                $detalle = "$usuario_activo agarró $diferencia_uso $unidad de '$nombre' (categoría: $categoria) para trabajar (van $en_uso $unidad usados).";
             } elseif ($diferencia_uso < 0) {
                 $devuelto = abs($diferencia_uso);
-                $detalle = "$usuario_activo regresó $devuelto $unidad de '$nombre' al almacén.";
+                $detalle = "$usuario_activo regresó $devuelto $unidad de '$nombre' (categoría: $categoria) al almacén.";
             } else {
-                $detalle = "$usuario_activo actualizó los datos de '$nombre'.";
+                $detalle = "$usuario_activo actualizó los datos de '$nombre' (categoría: $categoria).";
             }
             registrarKardex($conn, $id, 'USO / AJUSTE', $detalle);
         }
@@ -83,24 +83,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $id = intval($_POST['id']);
         $cant_nueva = round(max(0, floatval($_POST['cantidad_resurtir'])), 2);
 
-        $prev = $conn->query("SELECT nombre, unidad, entrada FROM inventario_insumos WHERE id = $id")->fetch_assoc();
+        $prev = $conn->query("SELECT nombre, categoria, unidad, entrada FROM inventario_insumos WHERE id = $id")->fetch_assoc();
         if ($prev && $cant_nueva > 0) {
             $nueva_entrada = round(floatval($prev['entrada']) + $cant_nueva, 2);
 
             $stmt = $conn->prepare("UPDATE inventario_insumos SET entrada = ? WHERE id = ?");
             $stmt->bind_param("di", $nueva_entrada, $id);
             if ($stmt->execute()) {
-                $detalle = "$usuario_activo agregó $cant_nueva {$prev['unidad']} nuevos de '{$prev['nombre']}' que llegaron de compra.";
+                $detalle = "$usuario_activo agregó $cant_nueva {$prev['unidad']} nuevos de '{$prev['nombre']}' (categoría: {$prev['categoria']}) que llegaron de compra.";
                 registrarKardex($conn, $id, 'COMPRA', $detalle);
             }
             $stmt->close();
         }
     }
-        if ($accion === 'sacar_uso') {
+
+    if ($accion === 'sacar_uso') {
         $id = intval($_POST['id']);
         $cant_sacar = round(max(0, floatval($_POST['cantidad_sacar'])), 2);
 
-        $prev = $conn->query("SELECT nombre, unidad, entrada, en_uso, merma FROM inventario_insumos WHERE id = $id")->fetch_assoc();
+        $prev = $conn->query("SELECT nombre, categoria, unidad, entrada, en_uso, merma FROM inventario_insumos WHERE id = $id")->fetch_assoc();
         if ($prev && $cant_sacar > 0) {
             $disp_actual = round(max(0, floatval($prev['entrada']) - floatval($prev['en_uso']) - floatval($prev['merma'])), 2);
             $sacar_aplicado = round(min($disp_actual, $cant_sacar), 2);
@@ -111,7 +112,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt = $conn->prepare("UPDATE inventario_insumos SET en_uso = ? WHERE id = ?");
                 $stmt->bind_param("di", $nuevo_en_uso, $id);
                 if ($stmt->execute()) {
-                    $detalle = "$usuario_activo sacó $sacar_aplicado {$prev['unidad']} de '{$prev['nombre']}' para producción (van $nuevo_en_uso {$prev['unidad']} usados).";
+                    $detalle = "$usuario_activo sacó $sacar_aplicado {$prev['unidad']} de '{$prev['nombre']}' (categoría: {$prev['categoria']}) para producción (van $nuevo_en_uso {$prev['unidad']} usados).";
                     registrarKardex($conn, $id, 'SALIDA A USO', $detalle);
                 }
                 $stmt->close();
@@ -119,13 +120,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-
     if ($accion === 'merma') {
         $id = intval($_POST['id']);
         $cant_merma = round(max(0, floatval($_POST['cantidad_merma'])), 2);
         $motivo = trim($_POST['motivo_merma'] ?? 'Caducidad / Accidente');
 
-        $prev = $conn->query("SELECT nombre, unidad, entrada, en_uso, merma FROM inventario_insumos WHERE id = $id")->fetch_assoc();
+        $prev = $conn->query("SELECT nombre, categoria, unidad, entrada, en_uso, merma FROM inventario_insumos WHERE id = $id")->fetch_assoc();
         if ($prev && $cant_merma > 0) {
             $disp_actual = round(max(0, floatval($prev['entrada']) - floatval($prev['en_uso']) - floatval($prev['merma'])), 2);
             $merma_aplicada = round(min($disp_actual, $cant_merma), 2);
@@ -134,7 +134,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt = $conn->prepare("UPDATE inventario_insumos SET merma = ? WHERE id = ?");
             $stmt->bind_param("di", $nueva_merma, $id);
             if ($stmt->execute()) {
-                $detalle = "Se tiraron $merma_aplicada {$prev['unidad']} de '{$prev['nombre']}' (Motivo: $motivo). Registró: $usuario_activo.";
+                $detalle = "Se tiraron $merma_aplicada {$prev['unidad']} de '{$prev['nombre']}' (categoría: {$prev['categoria']}). Motivo: $motivo. Registró: $usuario_activo.";
                 registrarKardex($conn, $id, 'MERMA', $detalle);
             }
             $stmt->close();
@@ -143,14 +143,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($accion === 'eliminar' && $rol_usuario === 'admin') {
         $id = intval($_POST['id']);
-        $prev = $conn->query("SELECT nombre FROM inventario_insumos WHERE id = $id")->fetch_assoc();
+        $prev = $conn->query("SELECT nombre, categoria FROM inventario_insumos WHERE id = $id")->fetch_assoc();
 
         $stmt = $conn->prepare("UPDATE inventario_insumos SET activo = 0 WHERE id = ?");
         $stmt->bind_param("i", $id);
         if ($stmt->execute() && $prev) {
-            $detalle = "$usuario_activo quitó '{$prev['nombre']}' de la lista del almacén.";
-            registrarKardex($conn, $id, 'ELIMINADO', $detalle);
+            $detalle = "'{$prev['nombre']}' — estaba en la categoría: {$prev['categoria']}.";
+            registrarKardex($conn, $id, 'ELIMINÓ', $detalle);
         }
+        $stmt->close();
+    }
+
+    if ($accion === 'eliminar_kardex' && $rol_usuario === 'admin') {
+        $id_kardex = intval($_POST['id_kardex']);
+        $stmt = $conn->prepare("DELETE FROM eventos_insumos WHERE id = ?");
+        $stmt->bind_param("i", $id_kardex);
+        $stmt->execute();
         $stmt->close();
     }
 
@@ -181,8 +189,11 @@ if ($resultado) {
     }
 }
 
-$kardex_res = $conn->query("SELECT * FROM eventos_insumos ORDER BY fecha_evento DESC LIMIT 50");
+$kardex_res = $conn->query("SELECT e.*, i.categoria AS cat_insumo FROM eventos_insumos e LEFT JOIN inventario_insumos i ON e.insumo_id = i.id ORDER BY e.fecha_evento DESC LIMIT 200");
+
 ?>
+
+
 
 
 <!DOCTYPE html>
@@ -319,10 +330,20 @@ $kardex_res = $conn->query("SELECT * FROM eventos_insumos ORDER BY fecha_evento 
 html, body, .main-area, .content-box, .tabla-contenedor { background: #ffffff !important; margin: 0 !important; padding: 0 !important; width: 100% !important; height: auto !important; overflow: visible !important; box-shadow: none !important; }
 #tabla-exportar tbody tr.fila-insumo { display: table-row !important; }
 }
-  html, body, * { cursor: none !important; }
-    #chef-cursor { position: fixed; top: 0; left: 0; width: 34px; height: 34px; pointer-events: none; z-index: 999999; transform: translate(-25%, -20%); filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.85)) drop-shadow(0 2px 4px rgba(74, 46, 27, 0.45)); transition: transform 0.14s ease-out, filter 0.14s ease-out; }
-    #chef-cursor.clic { transform: translate(-25%, -20%) rotate(-18deg) scale(1.22); filter: drop-shadow(0 0 12px rgba(253, 224, 71, 1)) drop-shadow(0 0 20px rgba(245, 158, 11, 0.9)); }
-  
+/* Cursor nativo del sistema con Gorro de Chef (Velocidad instantánea, 0% retraso) */
+html, body {
+    cursor: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyOCIgaGVpZ2h0PSIyOCIgdmlld0JveD0iMCAwIDMyIDMyIj48cGF0aCBkPSJNOSAyMWgxNHY1SDl6IiBmaWxsPSIjZmZmZmZmIiBzdHJva2U9IiMzODIzMTUiIHN0cm9rZS13aWR0aD0iMiIvPjxwYXRoIGQ9Ik04IDIxYy0zIDAtNS0yLjUtNS01LjVDMyAxMi41IDUuMiAxMCA4IDEwYy41LTMuNSAzLjgtNiA4LTZzNy41IDIuNSA4IDZjMi44IDAgNSAyLjUgNSA1LjUgMCAzLTIgNS41LTUgNS41SDh6IiBmaWxsPSIjZmZmZmZmIiBzdHJva2U9IiMzODIzMTUiIHN0cm9rZS13aWR0aD0iMiIvPjxsaW5lIHgxPSIxMiIgeTE9IjE1IiB4Mj0iMTIiIHkyPSIxOSIgc3Ryb2tlPSIjZDZjN2IyIiBzdHJva2Utd2lkdGg9IjEuNSIvPjxsaW5lIHgxPSIxNiIgeTE9IjE0IiB4Mj0iMTYiIHkyPSIxOSIgc3Ryb2tlPSIjZDZjN2IyIiBzdHJva2Utd2lkdGg9IjEuNSIvPjxsaW5lIHgxPSIyMCIgeTE9IjE1IiB4Mj0iMjAiIHkyPSIxOSIgc3Ryb2tlPSIjZDZjN2IyIiBzdHJva2Utd2lkdGg9IjEuNSIvPjwvc3ZnPg==") 14 14, auto;
+}
+
+/* Manita nativa rápida para hacer clic cómodo en botones, enlaces e inputs */
+button, a, select, input, .kpi-card, .tab-btn, .menu-item {
+    cursor: pointer;
+}
+/* Gorro de chef rápido en TODA la página, sin cambiar a la manita de Windows */
+* {
+    cursor: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyOCIgaGVpZ2h0PSIyOCIgdmlld0JveD0iMCAwIDMyIDMyIj48cGF0aCBkPSJNOSAyMWgxNHY1SDl6IiBmaWxsPSIjZmZmZmZmIiBzdHJva2U9IiMzODIzMTUiIHN0cm9rZS13aWR0aD0iMiIvPjxwYXRoIGQ9Ik04IDIxYy0zIDAtNS0yLjUtNS01LjVDMyAxMi41IDUuMiAxMCA4IDEwYy41LTMuNSAzLjgtNiA4LTZzNy41IDIuNSA4IDZjMi44IDAgNSAyLjUgNSA1LjUgMCAzLTIgNS41LTUgNS41SDh6IiBmaWxsPSIjZmZmZmZmIiBzdHJva2U9IiMzODIzMTUiIHN0cm9rZS13aWR0aD0iMiIvPjxsaW5lIHgxPSIxMiIgeTE9IjE1IiB4Mj0iMTIiIHkyPSIxOSIgc3Ryb2tlPSIjZDZjN2IyIiBzdHJva2Utd2lkdGg9IjEuNSIvPjxsaW5lIHgxPSIxNiIgeTE9IjE0IiB4Mj0iMTYiIHkyPSIxOSIgc3Ryb2tlPSIjZDZjN2IyIiBzdHJva2Utd2lkdGg9IjEuNSIvPjxsaW5lIHgxPSIyMCIgeTE9IjE1IiB4Mj0iMjAiIHkyPSIxOSIgc3Ryb2tlPSIjZDZjN2IyIiBzdHJva2Utd2lkdGg9IjEuNSIvPjwvc3ZnPg==") 14 14, auto !important;
+}
+
 </style>
 
 </head>
@@ -661,84 +682,127 @@ html, body, .main-area, .content-box, .tabla-contenedor { background: #ffffff !i
     </div>
   </div>
 
-  <!-- MODAL KARDEX -->
-  <div id="modal-kardex" class="modal-overlay" style="backdrop-filter: blur(3px);">
+ <!-- MODAL HISTORIAL (KARDEX) CON SEPARADOR CENTRADO DE FECHA Y HORA -->
+<div id="modal-kardex" class="modal-overlay">
   <div class="modal-box" style="max-width: 820px; width: 95%; padding: 0; overflow: hidden; border-radius: 16px; border: 1px solid #d6c7b2; display: flex; flex-direction: column; max-height: 85vh;">
     
-    <!-- Encabezado estilo BakeStock -->
+    <!-- Encabezado limpio -->
     <div style="background-color: #382315; color: #ffffff; padding: 1.15rem 1.5rem; display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #f5b942; flex-shrink: 0;">
       <div style="display: flex; align-items: center; gap: 0.65rem;">
         <span style="font-size: 1.3rem;">📋</span>
         <div>
           <h2 style="font-size: 1.12rem; color: #f5b942; margin: 0; font-weight: 800;">Historial de Movimientos (Kardex)</h2>
-          <p style="font-size: 0.75rem; color: #e7ddd5; margin: 0;">Últimos 50 registros de actividad en almacén</p>
+          <p style="font-size: 0.75rem; color: #e7ddd5; margin: 0;">Últimos registros de actividad en almacén</p>
         </div>
       </div>
-      <button type="button" onclick="document.getElementById('modal-kardex').style.display='none'" style="background: rgba(255,255,255,0.12); border: none; color: #ffffff; width: 30px; height: 30px; border-radius: 8px; font-size: 1.2rem; cursor: pointer; font-weight: bold;">&times;</button>
+      <button type="button" onclick="document.getElementById('modal-kardex').style.display='none'" style="background: rgba(255,255,255,0.12); border: none; color: #ffffff; width: 30px; height: 30px; border-radius: 8px; font-size: 1.2rem; font-weight: bold;">&times;</button>
     </div>
 
-    <!-- Cuerpo con scroll limpio -->
+    <!-- Cuerpo con separadores centrados de Fecha y Hora -->
     <div style="padding: 1.25rem 1.5rem; overflow-y: auto; flex: 1; background-color: #ffffff;">
-      <div style="border: 1px solid #e7ddd5; border-radius: 12px; overflow: hidden;">
-        <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
-          <thead>
-            <tr style="background-color: #fbf7f3; border-bottom: 2px solid #e7ddd5; color: #382315;">
-              <th style="padding: 0.8rem 1rem; text-align: left; font-weight: 800; width: 145px;">Fecha y Hora</th>
-              <th style="padding: 0.8rem 1rem; text-align: center; font-weight: 800; width: 135px;">Movimiento</th>
-              <th style="padding: 0.8rem 1rem; text-align: left; font-weight: 800;">Detalle de la Acción</th>
-            </tr>
-          </thead>
-          <tbody>
-            <?php if ($kardex_res && $kardex_res->num_rows > 0): ?>
+      <?php if ($kardex_res && $kardex_res->num_rows > 0): 
+        $separador_actual = '';
+        $ayer_fecha = date('Y-m-d', strtotime('-1 day'));
+      ?>
+        <div style="border: 1px solid #e7ddd5; border-radius: 12px; overflow: hidden;">
+          <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
+            <thead>
+              <tr style="background-color: #382315; color: #ffffff;">
+                <th style="padding: 0.8rem 1rem; text-align: center; font-weight: 800; width: 145px;">Movimiento</th>
+                <th style="padding: 0.8rem 1rem; text-align: left; font-weight: 800;">Detalle de la Acción</th>
+                <?php if ($rol_usuario === 'admin'): ?>
+                  <th style="padding: 0.8rem 1rem; text-align: center; font-weight: 800; width: 110px;">Acción</th>
+                <?php endif; ?>
+              </tr>
+            </thead>
+            <tbody>
               <?php while ($ev = $kardex_res->fetch_assoc()): 
                 $tipo = strtoupper($ev['tipo_evento']);
-                // Colores dinámicos según el tipo de movimiento
+                $timestamp = strtotime($ev['fecha_evento']);
+                $fecha_ev = date('Y-m-d', $timestamp);
+                $fecha_hora_formateada = date('d/m/Y — H:i', $timestamp);
+                
+                // Etiqueta amigable + Fecha y Hora exacta
+                if ($fecha_ev === $hoy) {
+                    $titulo_separador = "HOY ($fecha_hora_formateada)";
+                } elseif ($fecha_ev === $ayer_fecha) {
+                    $titulo_separador = "AYER ($fecha_hora_formateada)";
+                } else {
+                    $titulo_separador = $fecha_hora_formateada;
+                }
+
+                // Franja centrada con Fecha y Hora que separa los registros
+                if ($titulo_separador !== $separador_actual):
+                    $separador_actual = $titulo_separador;
+              ?>
+                <tr style="background-color: #f5ebe0; border-top: 1px solid #d6c7b2; border-bottom: 1px solid #d6c7b2;">
+                  <td colspan="<?= ($rol_usuario === 'admin') ? 3 : 2 ?>" style="padding: 0.55rem 1rem; text-align: center; font-weight: 800; font-size: 0.82rem; color: #382315; letter-spacing: 0.04em;">
+                    <?= $titulo_separador ?>
+                  </td>
+                </tr>
+              <?php endif; 
+
                 $bg_badge = '#efe7df'; $color_badge = '#5c3a21';
                 if (strpos($tipo, 'COMPRA') !== false || strpos($tipo, 'ALTA') !== false) {
                     $bg_badge = '#dcfce7'; $color_badge = '#15803d';
                 } elseif (strpos($tipo, 'MERMA') !== false) {
                     $bg_badge = '#ffedd5'; $color_badge = '#c2410c';
-                } elseif (strpos($tipo, 'BAJA') !== false || strpos($tipo, 'ELIMINA') !== false) {
+                } elseif (strpos($tipo, 'ELIMIN') !== false || strpos($tipo, 'BAJA') !== false) {
                     $bg_badge = '#fee2e2'; $color_badge = '#b91c1c';
-                } elseif (strpos($tipo, 'MODIFICA') !== false) {
+                } elseif (strpos($tipo, 'USO') !== false || strpos($tipo, 'MODIFICA') !== false) {
                     $bg_badge = '#fef3c7'; $color_badge = '#b45309';
                 }
+
+                $texto_badge = ($tipo === 'ELIMINADO') ? 'ELIMINÓ' : $tipo;
+                $detalle_limpio = preg_replace('/^' . preg_quote($usuario_activo, '/') . '\s+quitó\s+/i', '', $ev['detalle']);
+                $cat_extra = (!empty($ev['cat_insumo']) && strpos($detalle_limpio, $ev['cat_insumo']) === false) 
+                             ? " (" . $ev['cat_insumo'] . ")" 
+                             : "";
               ?>
-                <tr style="border-bottom: 1px solid #f3ece4; transition: background 0.15s;" onmouseover="this.style.background='#fbf7f3'" onmouseout="this.style.background='#ffffff'">
-                  <td style="padding: 0.85rem 1rem; color: #78716c; font-size: 0.78rem; white-space: nowrap;">
-                    <?= date('d/m/Y H:i', strtotime($ev['fecha_evento'])) ?>
-                  </td>
+                <tr style="border-bottom: 1px solid #f3ece4;">
                   <td style="padding: 0.85rem 1rem; text-align: center;">
-                    <span style="display: inline-block; background-color: <?= $bg_badge ?>; color: <?= $color_badge ?>; padding: 0.28rem 0.65rem; border-radius: 6px; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.03em;">
-                      <?= htmlspecialchars($tipo) ?>
+                    <span style="display: inline-block; background-color: <?= $bg_badge ?>; color: <?= $color_badge ?>; padding: 0.28rem 0.65rem; border-radius: 6px; font-size: 0.72rem; font-weight: 800;">
+                      <?= htmlspecialchars($texto_badge) ?>
                     </span>
                   </td>
                   <td style="padding: 0.85rem 1rem; color: #292524; line-height: 1.4;">
-                    <?= htmlspecialchars($ev['detalle']) ?>
+                    <?= htmlspecialchars($detalle_limpio . $cat_extra) ?>
                   </td>
+                  <?php if ($rol_usuario === 'admin'): ?>
+                    <td style="padding: 0.85rem 1rem; text-align: center;">
+                      <form method="POST" action="insumos.php" onsubmit="return confirm('¿Borrar este registro del historial?');" style="margin: 0;">
+                        <input type="hidden" name="accion" value="eliminar_kardex">
+                        <input type="hidden" name="id_kardex" value="<?= $ev['id'] ?>">
+                        <button type="submit" style="background-color: #b91c1c; color: #ffffff; border: none; padding: 0.38rem 0.75rem; border-radius: 6px; font-size: 0.76rem; font-weight: 700;">
+                          Eliminar
+                        </button>
+                      </form>
+                    </td>
+                  <?php endif; ?>
                 </tr>
               <?php endwhile; ?>
-            <?php else: ?>
-              <tr>
-                <td colspan="3" style="padding: 2rem; text-align: center; color: #78716c;">
-                  Aún no hay movimientos registrados en el historial.
-                </td>
-              </tr>
-            <?php endif; ?>
-          </tbody>
-        </table>
-      </div>
+            </tbody>
+          </table>
+        </div>
+      <?php else: ?>
+        <div style="padding: 2rem; text-align: center; color: #78716c;">
+          Aún no hay movimientos registrados en el historial.
+        </div>
+      <?php endif; ?>
     </div>
 
     <!-- Pie del modal -->
     <div style="padding: 0.9rem 1.5rem; background-color: #fbf7f3; border-top: 1px solid #e7ddd5; display: flex; justify-content: flex-end; flex-shrink: 0;">
-      <button type="button" onclick="document.getElementById('modal-kardex').style.display='none'" style="background-color: #382315; color: #ffffff; border: none; padding: 0.55rem 1.35rem; border-radius: 8px; font-size: 0.85rem; font-weight: 700; cursor: pointer;">
+      <button type="button" onclick="document.getElementById('modal-kardex').style.display='none'" style="background-color: #382315; color: #ffffff; border: none; padding: 0.55rem 1.35rem; border-radius: 8px; font-size: 0.85rem; font-weight: 700;">
         Cerrar
       </button>
     </div>
 
   </div>
 </div>
+
+
+
 <!-- MODAL DE AVISO AUTOMÁTICO AL ENTRAR -->
 <div id="modal-alerta-inicio" class="modal-overlay">
   <div class="modal-box" style="max-width: 440px; text-align: center;">
@@ -1075,8 +1139,26 @@ html, body, .main-area, .content-box, .tabla-contenedor { background: #ffffff !i
     }
     function cerrarMerma() { document.getElementById('modal-merma').style.display = 'none'; }
 
+    
     function abrirKardex() { document.getElementById('modal-kardex').style.display = 'flex'; }
     function cerrarKardex() { document.getElementById('modal-kardex').style.display = 'none'; }
+    function filtrarKardexPorFecha() {
+      const fechaSel = document.getElementById('filtro-fecha-kardex').value;
+      const filas = document.querySelectorAll('.fila-kardex');
+      filas.forEach(fila => {
+        if (!fechaSel || fila.dataset.fecha === fechaSel) {
+          fila.style.display = '';
+        } else {
+          fila.style.display = 'none';
+        }
+      });
+    }
+
+    function limpiarFiltroKardex() {
+      document.getElementById('filtro-fecha-kardex').value = '';
+      filtrarKardexPorFecha();
+    }
+
 
     function exportarExcel() {
       const tabla = document.getElementById('tabla-exportar');
@@ -1088,53 +1170,58 @@ html, body, .main-area, .content-box, .tabla-contenedor { background: #ffffff !i
       a.click();
     }
 
-    document.addEventListener('DOMContentLoaded', function() {
+            document.addEventListener('DOMContentLoaded', function() {
       aplicarFiltros(true);
 
-      if (sessionStorage.getItem('aviso_ya_visto') !== 'si') {
-        const elementosMenu = Array.from(document.querySelectorAll('.sidebar a, .sidebar button'));
-        const itemCompras = elementosMenu.find(el => el.textContent.includes('Lista de Compras'));
-        const itemCaducar = elementosMenu.find(el => el.textContent.includes('Próximos a Caducar'));
+      // Solo muestra el aviso cuando entras desde menu.php
+      if (!document.referrer.includes('menu.php')) {
+        return;
+      }
 
-        const matchCompras = itemCompras ? itemCompras.textContent.match(/\d+/) : null;
-        const matchCaducar = itemCaducar ? itemCaducar.textContent.match(/\d+/) : null;
-        const cantCompras = matchCompras ? parseInt(matchCompras.at(0)) : 0;
-        const cantCaducar = matchCaducar ? parseInt(matchCaducar.at(0)) : 0;
+      const elementosMenu = Array.from(document.querySelectorAll('.sidebar a, .sidebar button'));
+      const itemCompras = elementosMenu.find(el => el.textContent.includes('Lista de Compras'));
+      const itemCaducar = elementosMenu.find(el => el.textContent.includes('Próximos a Caducar'));
 
-        if (cantCompras > 0 || cantCaducar > 0) {
-          const contenedor = document.getElementById('contenido-aviso-real');
-          if (contenedor) {
-            if (cantCompras > 0 && itemCompras) {
-              const divC = document.createElement('div');
-              divC.style.cssText = "background: #382315; border-left: 4px solid #ef4444; padding: 0.75rem 0.9rem; border-radius: 8px; display: flex; justify-content: space-between; align-items: center;";
-              divC.innerHTML = `<div><div style="font-weight: 700; color: #fca5a5; font-size: 0.9rem;">🛒 Comprar (${cantCompras} insumos)</div><div style="font-size: 0.76rem; color: #d6c7b2;">Stock bajo o agotado</div></div><button type="button" id="btn-ir-compras" style="background: #dc2626; color: #fff; border: none; padding: 0.45rem 0.85rem; border-radius: 6px; font-size: 0.8rem; font-weight: 700; cursor: pointer;">Revisar</button>`;
-              contenedor.appendChild(divC);
-              divC.querySelector('#btn-ir-compras').onclick = function() {
-                document.getElementById('aviso-bake-real').style.display = 'none';
-                itemCompras.click();
-              };
-            }
+      const matchCompras = itemCompras ? itemCompras.textContent.match(/\d+/) : null;
+      const matchCaducar = itemCaducar ? itemCaducar.textContent.match(/\d+/) : null;
+      const cantCompras = matchCompras ? parseInt(matchCompras.at(0)) : 0;
+      const cantCaducar = matchCaducar ? parseInt(matchCaducar.at(0)) : 0;
 
-            if (cantCaducar > 0 && itemCaducar) {
-              const divCad = document.createElement('div');
-              divCad.style.cssText = "background: #382315; border-left: 4px solid #f59e0b; padding: 0.75rem 0.9rem; border-radius: 8px; display: flex; justify-content: space-between; align-items: center;";
-              divCad.innerHTML = `<div><div style="font-weight: 700; color: #fcd34d; font-size: 0.9rem;">⏳ Por caducar (${cantCaducar} insumos)</div><div style="font-size: 0.76rem; color: #d6c7b2;">Revisar fechas pronto</div></div><button type="button" id="btn-ir-caducar" style="background: #d97706; color: #fff; border: none; padding: 0.45rem 0.85rem; border-radius: 6px; font-size: 0.8rem; font-weight: 700; cursor: pointer;">Revisar</button>`;
-              contenedor.appendChild(divCad);
-              divCad.querySelector('#btn-ir-caducar').onclick = function() {
-                document.getElementById('aviso-bake-real').style.display = 'none';
-                itemCaducar.click();
-              };
-            }
+      if (cantCompras > 0 || cantCaducar > 0) {
+        const contenedor = document.getElementById('contenido-aviso-real');
+        if (contenedor) {
+          contenedor.innerHTML = '';
 
-            const modalAviso = document.getElementById('aviso-bake-real');
-            if (modalAviso) {
-              modalAviso.style.display = 'flex';
-              sessionStorage.setItem('aviso_ya_visto', 'si');
-            }
+          if (cantCompras > 0 && itemCompras) {
+            const divC = document.createElement('div');
+            divC.style.cssText = "background: #382315; border-left: 4px solid #ef4444; padding: 0.75rem 0.9rem; border-radius: 8px; display: flex; justify-content: space-between; align-items: center;";
+            divC.innerHTML = `<div><div style="font-weight: 700; color: #fca5a5; font-size: 0.9rem;">🛒 Comprar (${cantCompras} insumos)</div><div style="font-size: 0.76rem; color: #d6c7b2;">Stock bajo o agotado</div></div><button type="button" id="btn-ir-compras" style="background: #dc2626; color: #fff; border: none; padding: 0.45rem 0.85rem; border-radius: 6px; font-size: 0.8rem; font-weight: 700; cursor: pointer;">Revisar</button>`;
+            contenedor.appendChild(divC);
+            divC.querySelector('#btn-ir-compras').onclick = function() {
+              document.getElementById('aviso-bake-real').style.display = 'none';
+              itemCompras.click();
+            };
+          }
+
+          if (cantCaducar > 0 && itemCaducar) {
+            const divCad = document.createElement('div');
+            divCad.style.cssText = "background: #382315; border-left: 4px solid #f59e0b; padding: 0.75rem 0.9rem; border-radius: 8px; display: flex; justify-content: space-between; align-items: center;";
+            divCad.innerHTML = `<div><div style="font-weight: 700; color: #fcd34d; font-size: 0.9rem;">⏳ Por caducar (${cantCaducar} insumos)</div><div style="font-size: 0.76rem; color: #d6c7b2;">Revisar fechas pronto</div></div><button type="button" id="btn-ir-caducar" style="background: #d97706; color: #fff; border: none; padding: 0.45rem 0.85rem; border-radius: 6px; font-size: 0.8rem; font-weight: 700; cursor: pointer;">Revisar</button>`;
+            contenedor.appendChild(divCad);
+            divCad.querySelector('#btn-ir-caducar').onclick = function() {
+              document.getElementById('aviso-bake-real').style.display = 'none';
+              itemCaducar.click();
+            };
+          }
+
+          const modalAviso = document.getElementById('aviso-bake-real');
+          if (modalAviso) {
+            modalAviso.style.display = 'flex';
           }
         }
       }
     });
+
 
     window.addEventListener("pageshow", function(event) {
       const nav = performance.getEntriesByType("navigation").at(0);
