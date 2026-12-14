@@ -17,6 +17,7 @@ $conn->set_charset("utf8mb4");
 
 try { $conn->query("ALTER TABLE inventario_insumos ADD COLUMN activo TINYINT(1) NOT NULL DEFAULT 1"); } catch (Throwable $e) {}
 try { $conn->query("ALTER TABLE inventario_insumos ADD COLUMN merma DECIMAL(10,2) NOT NULL DEFAULT 0.00"); } catch (Throwable $e) {}
+try { $conn->query("ALTER TABLE inventario_insumos ADD COLUMN imagen VARCHAR(255) NULL"); } catch (Throwable $e) {}
 try { $conn->query("ALTER TABLE eventos_insumos ADD COLUMN insumo_id INT NULL"); } catch (Throwable $e) {}
 try { $conn->query("ALTER TABLE eventos_insumos ADD COLUMN tipo_evento VARCHAR(50) NULL"); } catch (Throwable $e) {}
 try { $conn->query("ALTER TABLE eventos_insumos ADD COLUMN detalle TEXT NULL"); } catch (Throwable $e) {}
@@ -40,7 +41,7 @@ function registrarKardex($conn, $insumo_id, $tipo, $detalle) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $accion = $_POST['accion'] ?? '';
 
-    if ($accion === 'modificar') {
+       if ($accion === 'modificar') {
         $id = intval($_POST['id']);
         $nombre = mb_convert_case(trim($_POST['nombre']), MB_CASE_TITLE, "UTF-8");
         $categoria = $_POST['categoria'];
@@ -54,13 +55,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         }
 
-        $prev = $conn->query("SELECT nombre, entrada, en_uso, merma FROM inventario_insumos WHERE id = $id")->fetch_assoc();
+        $prev = $conn->query("SELECT nombre, entrada, en_uso, merma, imagen FROM inventario_insumos WHERE id = $id")->fetch_assoc();
         $merma_actual = $prev ? floatval($prev['merma']) : 0;
         $max_uso = round(max(0, $entrada - $merma_actual), 2);
         $en_uso = round(min($max_uso, max(0, floatval($_POST['en_uso']))), 2);
 
-        $stmt = $conn->prepare("UPDATE inventario_insumos SET nombre=?, categoria=?, unidad=?, entrada=?, en_uso=?, minimo=?, fecha_caducidad=? WHERE id=?");
-        $stmt->bind_param("sssdddsi", $nombre, $categoria, $unidad, $entrada, $en_uso, $minimo, $caducidad, $id);
+        $nombre_imagen = $prev['imagen'] ?? null;
+        if (isset($_FILES['imagen']) && $_FILES['imagen']['error'] === UPLOAD_ERR_OK) {
+            $carpeta = 'img_insumos/';
+            if (!is_dir($carpeta)) { mkdir($carpeta, 0777, true); }
+            $ext = strtolower(pathinfo($_FILES['imagen']['name'], PATHINFO_EXTENSION));
+            $permitidas = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'jfif'];
+            if (in_array($ext, $permitidas)) {
+                $nueva_img = uniqid('insumo_') . '.' . $ext;
+                if (move_uploaded_file($_FILES['imagen']['tmp_name'], $carpeta . $nueva_img)) {
+                    if (!empty($nombre_imagen) && file_exists($carpeta . $nombre_imagen)) {
+                        @unlink($carpeta . $nombre_imagen);
+                    }
+                    $nombre_imagen = $nueva_img;
+                }
+            }
+        }
+
+        $stmt = $conn->prepare("UPDATE inventario_insumos SET nombre=?, categoria=?, unidad=?, entrada=?, en_uso=?, minimo=?, fecha_caducidad=?, imagen=? WHERE id=?");
+        $stmt->bind_param("sssdddssi", $nombre, $categoria, $unidad, $entrada, $en_uso, $minimo, $caducidad, $nombre_imagen, $id);
         
         if ($stmt->execute() && $prev) {
             $uso_antes = floatval($prev['en_uso']);
@@ -192,8 +210,6 @@ if ($resultado) {
 $kardex_res = $conn->query("SELECT e.*, i.categoria AS cat_insumo FROM eventos_insumos e LEFT JOIN inventario_insumos i ON e.insumo_id = i.id ORDER BY e.fecha_evento DESC LIMIT 200");
 
 ?>
-
-
 
 
 <!DOCTYPE html>
@@ -389,12 +405,10 @@ button, a, select, input, .kpi-card, .tab-btn, .menu-item {
     </div>
 
     <div>
-            <div class="sidebar-footer">
+      <div class="sidebar-footer">
         <a href="#" class="menu-item" onclick="window.location.replace('menu.php'); return false;">Salir a portada</a>
         <a href="#" class="menu-item" onclick="if(confirm('¿Seguro que deseas cerrar sesión?')) { sessionStorage.removeItem('aviso_ya_visto'); window.location.replace('logout.php'); } return false;">Cerrar Sesión</a>
       </div>
-
-
     </div>
   </aside>
 
@@ -462,7 +476,6 @@ button, a, select, input, .kpi-card, .tab-btn, .menu-item {
               </td>
             </tr>
 
-
             <?php if (empty($insumos)) { ?>
               <tr><td colspan="9" style="text-align:center; color:#8c7a6b; padding:2.5rem;">No hay insumos registrados aún. Haz clic en <strong>"+ Nuevo Insumo"</strong> para registrar el primero.</td></tr>
             <?php } else { ?>
@@ -490,9 +503,18 @@ button, a, select, input, .kpi-card, .tab-btn, .menu-item {
                     data-compra="<?= $necesitaCompra ?>"
                     data-caducar="<?= $porCaducar ? '1' : '0' ?>">
                   <td>
-                    <strong><?= htmlspecialchars($nombreFormateado) ?></strong>
-                    <span class="unit-tag"><?= $unidad ?></span>
-                    <span class="cat-sub"><?= htmlspecialchars($item['categoria']) ?></span>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <?php if (!empty($item['imagen']) && file_exists('img_insumos/' . $item['imagen'])): ?>
+                        <img src="img_insumos/<?= htmlspecialchars($item['imagen']) ?>" alt="" style="width: 38px; height: 38px; border-radius: 6px; object-fit: cover; border: 1px solid #d6ccc2; flex-shrink: 0;">
+                      <?php else: ?>
+                        <div style="width: 38px; height: 38px; border-radius: 6px; background: #f5ebe0; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; color: #8c7a6b; flex-shrink: 0;">📦</div>
+                      <?php endif; ?>
+                      <div>
+                        <strong><?= htmlspecialchars($nombreFormateado) ?></strong>
+                        <span class="unit-tag"><?= $unidad ?></span>
+                        <span class="cat-sub"><?= htmlspecialchars($item['categoria']) ?></span>
+                      </div>
+                    </div>
                   </td>
                   <td class="num"><?= number_format(floatval($item['entrada']), 2) ?></td>
                   <td class="num"><strong><?= number_format($disponible, 2) ?></strong></td>
@@ -552,7 +574,7 @@ button, a, select, input, .kpi-card, .tab-btn, .menu-item {
         <h2>✏️ Modificar Insumo</h2>
         <button type="button" class="btn-cerrar-modal" onclick="cerrarModificar()">&times;</button>
       </div>
-      <form method="POST" action="insumos.php">
+            <form method="POST" action="insumos.php" enctype="multipart/form-data">
         <input type="hidden" name="accion" value="modificar">
         <input type="hidden" name="id" id="mod-id">
 
@@ -574,13 +596,20 @@ button, a, select, input, .kpi-card, .tab-btn, .menu-item {
           <div class="form-group">
             <label>Unidad</label>
             <select name="unidad" id="mod-unidad" required>
+              <option value="Bultos">Bultos</option>
+              <option value="bultos">bultos</option>
               <option value="kg">kg</option>
               <option value="g">g</option>
+              <option value="Litros">Litros</option>
               <option value="L">L</option>
               <option value="ml">ml</option>
-              <option value="pzas">pzas</option>
-              <option value="bultos">bultos</option>
+              <option value="Rejas">Rejas</option>
+              <option value="Cubetas">Cubetas</option>
+              <option value="Cajas">Cajas</option>
               <option value="cajas">cajas</option>
+              <option value="Paquetes">Paquetes</option>
+              <option value="Piezas">Piezas</option>
+              <option value="pzas">pzas</option>
             </select>
           </div>
         </div>
@@ -607,15 +636,19 @@ button, a, select, input, .kpi-card, .tab-btn, .menu-item {
           </div>
         </div>
 
+        <div class="form-group">
+          <label>Cambiar o Subir Imagen (opcional)</label>
+          <input type="file" name="imagen" accept="image/*">
+        </div>
+
         <div style="display:flex; gap:0.5rem; margin-top:0.5rem;">
           <button type="button" id="btn-resurtir-modal" class="btn-excel" style="flex:1;">+ Sumar Compra</button>
-        <button type="button" id="btn-sacar-modal" class="btn-row-merma" style="flex:1; padding: 0.55rem 0.95rem; font-size: 0.82rem; border-radius: 8px;">- Sacar a Producción</button>
+          <button type="button" id="btn-sacar-modal" class="btn-row-merma" style="flex:1; padding: 0.55rem 0.95rem; font-size: 0.82rem; border-radius: 8px;">- Sacar a Producción</button>
         </div>
 
         <div class="modal-actions">
           <button type="button" class="btn-pag" style="background:#78716c;" onclick="cerrarModificar()">Cancelar</button>
           <button type="submit" class="btn-pag">Guardar Cambios</button>
-          
         </div>
       </form>
     </div>
@@ -631,11 +664,10 @@ button, a, select, input, .kpi-card, .tab-btn, .menu-item {
       <form method="POST" action="insumos.php">
         <input type="hidden" name="accion" value="resurtir">
         <input type="hidden" name="id" id="resurtir-id">
-                <p style="font-size:0.88rem; margin-bottom:0.85rem; color:#44403c;">
+        <p style="font-size:0.88rem; margin-bottom:0.85rem; color:#44403c;">
           Insumo: <strong id="resurtir-nombre"></strong><br>
           Disponible actual: <strong id="resurtir-actual" style="color:#15803d;"></strong>
         </p>
-
         <div class="form-group">
           <label>Cantidad a agregar (<span id="resurtir-unidad"></span>)</label>
           <input type="number" step="0.01" min="0.01" name="cantidad_resurtir" required>
@@ -648,7 +680,7 @@ button, a, select, input, .kpi-card, .tab-btn, .menu-item {
     </div>
   </div>
 
-    <!-- MODAL SACAR A PRODUCCIÓN -->
+  <!-- MODAL SACAR A PRODUCCIÓN -->
   <div id="modal-sacar" class="modal-overlay">
     <div class="modal-box" style="max-width: 400px;">
       <div class="modal-header">
@@ -702,170 +734,153 @@ button, a, select, input, .kpi-card, .tab-btn, .menu-item {
       </form>
     </div>
   </div>
-
- <!-- MODAL HISTORIAL (KARDEX) CON SEPARADOR CENTRADO DE FECHA Y HORA -->
-<div id="modal-kardex" class="modal-overlay">
-  <div class="modal-box" style="max-width: 820px; width: 95%; padding: 0; overflow: hidden; border-radius: 16px; border: 1px solid #d6c7b2; display: flex; flex-direction: column; max-height: 85vh;">
-    
-    <!-- Encabezado limpio -->
-    <div style="background-color: #382315; color: #ffffff; padding: 1.15rem 1.5rem; display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #f5b942; flex-shrink: 0;">
-      <div style="display: flex; align-items: center; gap: 0.65rem;">
-        <span style="font-size: 1.3rem;">📋</span>
-        <div>
-          <h2 style="font-size: 1.12rem; color: #f5b942; margin: 0; font-weight: 800;">Historial de Movimientos (Kardex)</h2>
-          <p style="font-size: 0.75rem; color: #e7ddd5; margin: 0;">Últimos registros de actividad en almacén</p>
+  <!-- MODAL HISTORIAL (KARDEX) CON SEPARADOR CENTRADO DE FECHA Y HORA -->
+  <div id="modal-kardex" class="modal-overlay">
+    <div class="modal-box" style="max-width: 820px; width: 95%; padding: 0; overflow: hidden; border-radius: 16px; border: 1px solid #d6c7b2; display: flex; flex-direction: column; max-height: 85vh;">
+      <div style="background-color: #382315; color: #ffffff; padding: 1.15rem 1.5rem; display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #f5b942; flex-shrink: 0;">
+        <div style="display: flex; align-items: center; gap: 0.65rem;">
+          <span style="font-size: 1.3rem;">📋</span>
+          <div>
+            <h2 style="font-size: 1.12rem; color: #f5b942; margin: 0; font-weight: 800;">Historial de Movimientos (Kardex)</h2>
+            <p style="font-size: 0.75rem; color: #e7ddd5; margin: 0;">Últimos registros de actividad en almacén</p>
+          </div>
         </div>
+        <button type="button" onclick="document.getElementById('modal-kardex').style.display='none'" style="background: rgba(255,255,255,0.12); border: none; color: #ffffff; width: 30px; height: 30px; border-radius: 8px; font-size: 1.2rem; font-weight: bold;">&times;</button>
       </div>
-      <button type="button" onclick="document.getElementById('modal-kardex').style.display='none'" style="background: rgba(255,255,255,0.12); border: none; color: #ffffff; width: 30px; height: 30px; border-radius: 8px; font-size: 1.2rem; font-weight: bold;">&times;</button>
-    </div>
 
-    <!-- Cuerpo con separadores centrados de Fecha y Hora -->
-    <div style="padding: 1.25rem 1.5rem; overflow-y: auto; flex: 1; background-color: #ffffff;">
-      <?php if ($kardex_res && $kardex_res->num_rows > 0): 
-        $separador_actual = '';
-        $ayer_fecha = date('Y-m-d', strtotime('-1 day'));
-      ?>
-        <div style="border: 1px solid #e7ddd5; border-radius: 12px; overflow: hidden;">
-          <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
-            <thead>
-              <tr style="background-color: #382315; color: #ffffff;">
-                <th style="padding: 0.8rem 1rem; text-align: center; font-weight: 800; width: 145px;">Movimiento</th>
-                <th style="padding: 0.8rem 1rem; text-align: left; font-weight: 800;">Detalle de la Acción</th>
-                <?php if ($rol_usuario === 'admin'): ?>
-                  <th style="padding: 0.8rem 1rem; text-align: center; font-weight: 800; width: 110px;">Acción</th>
-                <?php endif; ?>
-              </tr>
-            </thead>
-            <tbody>
-              <?php while ($ev = $kardex_res->fetch_assoc()): 
-                $tipo = strtoupper($ev['tipo_evento']);
-                $timestamp = strtotime($ev['fecha_evento']);
-                $fecha_ev = date('Y-m-d', $timestamp);
-                $fecha_hora_formateada = date('d/m/Y — H:i', $timestamp);
-                
-                // Etiqueta amigable + Fecha y Hora exacta
-                if ($fecha_ev === $hoy) {
-                    $titulo_separador = "HOY ($fecha_hora_formateada)";
-                } elseif ($fecha_ev === $ayer_fecha) {
-                    $titulo_separador = "AYER ($fecha_hora_formateada)";
-                } else {
-                    $titulo_separador = $fecha_hora_formateada;
-                }
-
-                // Franja centrada con Fecha y Hora que separa los registros
-                if ($titulo_separador !== $separador_actual):
-                    $separador_actual = $titulo_separador;
-              ?>
-                <tr style="background-color: #f5ebe0; border-top: 1px solid #d6c7b2; border-bottom: 1px solid #d6c7b2;">
-                  <td colspan="<?= ($rol_usuario === 'admin') ? 3 : 2 ?>" style="padding: 0.55rem 1rem; text-align: center; font-weight: 800; font-size: 0.82rem; color: #382315; letter-spacing: 0.04em;">
-                    <?= $titulo_separador ?>
-                  </td>
-                </tr>
-              <?php endif; 
-
-                $bg_badge = '#efe7df'; $color_badge = '#5c3a21';
-                if (strpos($tipo, 'COMPRA') !== false || strpos($tipo, 'ALTA') !== false) {
-                    $bg_badge = '#dcfce7'; $color_badge = '#15803d';
-                } elseif (strpos($tipo, 'MERMA') !== false) {
-                    $bg_badge = '#ffedd5'; $color_badge = '#c2410c';
-                } elseif (strpos($tipo, 'ELIMIN') !== false || strpos($tipo, 'BAJA') !== false) {
-                    $bg_badge = '#fee2e2'; $color_badge = '#b91c1c';
-                } elseif (strpos($tipo, 'USO') !== false || strpos($tipo, 'MODIFICA') !== false) {
-                    $bg_badge = '#fef3c7'; $color_badge = '#b45309';
-                }
-
-                $texto_badge = ($tipo === 'ELIMINADO') ? 'ELIMINÓ' : $tipo;
-                $detalle_limpio = preg_replace('/^' . preg_quote($usuario_activo, '/') . '\s+quitó\s+/i', '', $ev['detalle']);
-                $cat_extra = (!empty($ev['cat_insumo']) && strpos($detalle_limpio, $ev['cat_insumo']) === false) 
-                             ? " (" . $ev['cat_insumo'] . ")" 
-                             : "";
-              ?>
-                <tr style="border-bottom: 1px solid #f3ece4;">
-                  <td style="padding: 0.85rem 1rem; text-align: center;">
-                    <span style="display: inline-block; background-color: <?= $bg_badge ?>; color: <?= $color_badge ?>; padding: 0.28rem 0.65rem; border-radius: 6px; font-size: 0.72rem; font-weight: 800;">
-                      <?= htmlspecialchars($texto_badge) ?>
-                    </span>
-                  </td>
-                  <td style="padding: 0.85rem 1rem; color: #292524; line-height: 1.4;">
-                    <?= htmlspecialchars($detalle_limpio . $cat_extra) ?>
-                  </td>
+      <div style="padding: 1.25rem 1.5rem; overflow-y: auto; flex: 1; background-color: #ffffff;">
+        <?php if ($kardex_res && $kardex_res->num_rows > 0): 
+          $separador_actual = '';
+          $ayer_fecha = date('Y-m-d', strtotime('-1 day'));
+        ?>
+          <div style="border: 1px solid #e7ddd5; border-radius: 12px; overflow: hidden;">
+            <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
+              <thead>
+                <tr style="background-color: #382315; color: #ffffff;">
+                  <th style="padding: 0.8rem 1rem; text-align: center; font-weight: 800; width: 145px;">Movimiento</th>
+                  <th style="padding: 0.8rem 1rem; text-align: left; font-weight: 800;">Detalle de la Acción</th>
                   <?php if ($rol_usuario === 'admin'): ?>
-                    <td style="padding: 0.85rem 1rem; text-align: center;">
-                      <form method="POST" action="insumos.php" onsubmit="return confirm('¿Borrar este registro del historial?');" style="margin: 0;">
-                        <input type="hidden" name="accion" value="eliminar_kardex">
-                        <input type="hidden" name="id_kardex" value="<?= $ev['id'] ?>">
-                        <button type="submit" style="background-color: #b91c1c; color: #ffffff; border: none; padding: 0.38rem 0.75rem; border-radius: 6px; font-size: 0.76rem; font-weight: 700;">
-                          Eliminar
-                        </button>
-                      </form>
-                    </td>
+                    <th style="padding: 0.8rem 1rem; text-align: center; font-weight: 800; width: 110px;">Acción</th>
                   <?php endif; ?>
                 </tr>
-              <?php endwhile; ?>
-            </tbody>
-          </table>
-        </div>
-      <?php else: ?>
-        <div style="padding: 2rem; text-align: center; color: #78716c;">
-          Aún no hay movimientos registrados en el historial.
-        </div>
-      <?php endif; ?>
-    </div>
+              </thead>
+              <tbody>
+                <?php while ($ev = $kardex_res->fetch_assoc()): 
+                  $tipo = strtoupper($ev['tipo_evento']);
+                  $timestamp = strtotime($ev['fecha_evento']);
+                  $fecha_ev = date('Y-m-d', $timestamp);
+                  $fecha_hora_formateada = date('d/m/Y — H:i', $timestamp);
+                  
+                  if ($fecha_ev === $hoy) {
+                      $titulo_separador = "HOY ($fecha_hora_formateada)";
+                  } elseif ($fecha_ev === $ayer_fecha) {
+                      $titulo_separador = "AYER ($fecha_hora_formateada)";
+                  } else {
+                      $titulo_separador = $fecha_hora_formateada;
+                  }
 
-    <!-- Pie del modal -->
-    <div style="padding: 0.9rem 1.5rem; background-color: #fbf7f3; border-top: 1px solid #e7ddd5; display: flex; justify-content: flex-end; flex-shrink: 0;">
-      <button type="button" onclick="document.getElementById('modal-kardex').style.display='none'" style="background-color: #382315; color: #ffffff; border: none; padding: 0.55rem 1.35rem; border-radius: 8px; font-size: 0.85rem; font-weight: 700;">
-        Cerrar
-      </button>
-    </div>
+                  if ($titulo_separador !== $separador_actual):
+                      $separador_actual = $titulo_separador;
+                ?>
+                  <tr style="background-color: #f5ebe0; border-top: 1px solid #d6c7b2; border-bottom: 1px solid #d6c7b2;">
+                    <td colspan="<?= ($rol_usuario === 'admin') ? 3 : 2 ?>" style="padding: 0.55rem 1rem; text-align: center; font-weight: 800; font-size: 0.82rem; color: #382315; letter-spacing: 0.04em;">
+                      <?= $titulo_separador ?>
+                    </td>
+                  </tr>
+                <?php endif; 
 
-  </div>
-</div>
+                  $bg_badge = '#efe7df'; $color_badge = '#5c3a21';
+                  if (strpos($tipo, 'COMPRA') !== false || strpos($tipo, 'ALTA') !== false) {
+                      $bg_badge = '#dcfce7'; $color_badge = '#15803d';
+                  } elseif (strpos($tipo, 'MERMA') !== false) {
+                      $bg_badge = '#ffedd5'; $color_badge = '#c2410c';
+                  } elseif (strpos($tipo, 'ELIMIN') !== false || strpos($tipo, 'BAJA') !== false) {
+                      $bg_badge = '#fee2e2'; $color_badge = '#b91c1c';
+                  } elseif (strpos($tipo, 'USO') !== false || strpos($tipo, 'MODIFICA') !== false) {
+                      $bg_badge = '#fef3c7'; $color_badge = '#b45309';
+                  }
 
-
-
-<!-- MODAL DE AVISO AUTOMÁTICO AL ENTRAR -->
-<div id="modal-alerta-inicio" class="modal-overlay">
-  <div class="modal-box" style="max-width: 440px; text-align: center;">
-    <div class="modal-header" style="justify-content: center; border-bottom: 1px solid #efe7df; padding-bottom: 0.75rem; margin-bottom: 1rem;">
-      <h2 style="color: #b45309;">⚠️ Atención en Inventario</h2>
-    </div>
-    
-    <p style="font-size: 0.92rem; color: #44403c; margin-bottom: 1rem;">
-      Tienes productos que requieren revisión inmediata en la panadería:
-    </p>
-
-    <div id="lista-alertas-inicio" style="text-align: left; background: #fbf7f3; padding: 0.9rem; border-radius: 10px; border: 1px solid #e7ddd5; margin-bottom: 1.2rem; font-size: 0.88rem;">
-      <!-- Aquí JavaScript pondrá los avisos automáticamente -->
-    </div>
-
-    <div class="modal-actions" style="justify-content: center;">
-      <button type="button" class="btn-pag" onclick="cerrarAlertaInicio()">Entendido, revisar ahora</button>
-    </div>
-  </div>
-</div>
-<!-- AVISO AUTOMATICO AL ENTRAR -->
-<div id="aviso-bake-real" style="position: fixed; inset: 0; background: rgba(28, 16, 8, 0.72); backdrop-filter: blur(3px); z-index: 99999; display: none; justify-content: center; align-items: center; padding: 1rem; font-family: system-ui, sans-serif;">
-  <div style="width: 100%; max-width: 430px; background: #2b180c; color: #ffffff; border-radius: 16px; border: 2px solid #f5b942; box-shadow: 0 25px 50px rgba(0,0,0,0.65); overflow: hidden;">
-    <div style="padding: 1.35rem 1.5rem;">
-      
-      <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #5c3e28; padding-bottom: 0.75rem; margin-bottom: 1rem;">
-        <span style="font-size: 0.92rem; font-weight: 800; color: #f5b942; letter-spacing: 0.04em;">
-          🔔 PENDIENTES EN PANADERÍA
-        </span>
-        <button type="button" onclick="document.getElementById('aviso-bake-real').style.display='none'" style="background: #4f3320; border: none; color: #ffffff; width: 28px; height: 28px; border-radius: 6px; cursor: pointer; font-weight: bold;">&times;</button>
+                  $texto_badge = ($tipo === 'ELIMINADO') ? 'ELIMINÓ' : $tipo;
+                  $detalle_limpio = preg_replace('/^' . preg_quote($usuario_activo, '/') . '\s+quitó\s+/i', '', $ev['detalle']);
+                  $cat_extra = (!empty($ev['cat_insumo']) && strpos($detalle_limpio, $ev['cat_insumo']) === false) 
+                               ? " (" . $ev['cat_insumo'] . ")" 
+                               : "";
+                ?>
+                  <tr style="border-bottom: 1px solid #f3ece4;">
+                    <td style="padding: 0.85rem 1rem; text-align: center;">
+                      <span style="display: inline-block; background-color: <?= $bg_badge ?>; color: <?= $color_badge ?>; padding: 0.28rem 0.65rem; border-radius: 6px; font-size: 0.72rem; font-weight: 800;">
+                        <?= htmlspecialchars($texto_badge) ?>
+                      </span>
+                    </td>
+                    <td style="padding: 0.85rem 1rem; color: #292524; line-height: 1.4;">
+                      <?= htmlspecialchars($detalle_limpio . $cat_extra) ?>
+                    </td>
+                    <?php if ($rol_usuario === 'admin'): ?>
+                      <td style="padding: 0.85rem 1rem; text-align: center;">
+                        <form method="POST" action="insumos.php" onsubmit="return confirm('¿Borrar este registro del historial?');" style="margin: 0;">
+                          <input type="hidden" name="accion" value="eliminar_kardex">
+                          <input type="hidden" name="id_kardex" value="<?= $ev['id'] ?>">
+                          <button type="submit" style="background-color: #b91c1c; color: #ffffff; border: none; padding: 0.38rem 0.75rem; border-radius: 6px; font-size: 0.76rem; font-weight: 700;">
+                            Eliminar
+                          </button>
+                        </form>
+                      </td>
+                    <?php endif; ?>
+                  </tr>
+                <?php endwhile; ?>
+              </tbody>
+            </table>
+          </div>
+        <?php else: ?>
+          <div style="padding: 2rem; text-align: center; color: #78716c;">
+            Aún no hay movimientos registrados en el historial.
+          </div>
+        <?php endif; ?>
       </div>
 
-      <div id="contenido-aviso-real" style="display: flex; flex-direction: column; gap: 0.8rem;"></div>
-
-      <button type="button" onclick="document.getElementById('aviso-bake-real').style.display='none'" style="width: 100%; margin-top: 1.15rem; background: #4f3320; color: #e7ddd5; border: 1px solid #6e4930; padding: 0.6rem; border-radius: 8px; font-size: 0.82rem; font-weight: 700; cursor: pointer;">
-        Continuar al inventario
-      </button>
-
+      <div style="padding: 0.9rem 1.5rem; background-color: #fbf7f3; border-top: 1px solid #e7ddd5; display: flex; justify-content: flex-end; flex-shrink: 0;">
+        <button type="button" onclick="document.getElementById('modal-kardex').style.display='none'" style="background-color: #382315; color: #ffffff; border: none; padding: 0.55rem 1.35rem; border-radius: 8px; font-size: 0.85rem; font-weight: 700;">
+          Cerrar
+        </button>
+      </div>
     </div>
   </div>
-</div>
-  
+
+  <!-- MODAL DE AVISO AUTOMÁTICO AL ENTRAR -->
+  <div id="modal-alerta-inicio" class="modal-overlay">
+    <div class="modal-box" style="max-width: 440px; text-align: center;">
+      <div class="modal-header" style="justify-content: center; border-bottom: 1px solid #efe7df; padding-bottom: 0.75rem; margin-bottom: 1rem;">
+        <h2 style="color: #b45309;">⚠️ Atención en Inventario</h2>
+      </div>
+      <p style="font-size: 0.92rem; color: #44403c; margin-bottom: 1rem;">
+        Tienes productos que requieren revisión inmediata en la panadería:
+      </p>
+      <div id="lista-alertas-inicio" style="text-align: left; background: #fbf7f3; padding: 0.9rem; border-radius: 10px; border: 1px solid #e7ddd5; margin-bottom: 1.2rem; font-size: 0.88rem;">
+      </div>
+      <div class="modal-actions" style="justify-content: center;">
+        <button type="button" class="btn-pag" onclick="cerrarAlertaInicio()">Entendido, revisar ahora</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AVISO AUTOMATICO AL ENTRAR -->
+  <div id="aviso-bake-real" style="position: fixed; inset: 0; background: rgba(28, 16, 8, 0.72); backdrop-filter: blur(3px); z-index: 99999; display: none; justify-content: center; align-items: center; padding: 1rem; font-family: system-ui, sans-serif;">
+    <div style="width: 100%; max-width: 430px; background: #2b180c; color: #ffffff; border-radius: 16px; border: 2px solid #f5b942; box-shadow: 0 25px 50px rgba(0,0,0,0.65); overflow: hidden;">
+      <div style="padding: 1.35rem 1.5rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #5c3e28; padding-bottom: 0.75rem; margin-bottom: 1rem;">
+          <span style="font-size: 0.92rem; font-weight: 800; color: #f5b942; letter-spacing: 0.04em;">
+            🔔 PENDIENTES EN PANADERÍA
+          </span>
+          <button type="button" onclick="document.getElementById('aviso-bake-real').style.display='none'" style="background: #4f3320; border: none; color: #ffffff; width: 28px; height: 28px; border-radius: 6px; cursor: pointer; font-weight: bold;">&times;</button>
+        </div>
+        <div id="contenido-aviso-real" style="display: flex; flex-direction: column; gap: 0.8rem;"></div>
+        <button type="button" onclick="document.getElementById('aviso-bake-real').style.display='none'" style="width: 100%; margin-top: 1.15rem; background: #4f3320; color: #e7ddd5; border: 1px solid #6e4930; padding: 0.6rem; border-radius: 8px; font-size: 0.82rem; font-weight: 700; cursor: pointer;">
+          Continuar al inventario
+        </button>
+      </div>
+    </div>
+  </div>
+
 <script>
     let categoriaActual = 'todas';
     let vistaActual = 'todos';

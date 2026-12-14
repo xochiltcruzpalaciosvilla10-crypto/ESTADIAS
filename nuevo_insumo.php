@@ -8,6 +8,9 @@ if ($conn->connect_error) {
 }
 $conn->set_charset("utf8mb4");
 
+// Crea la columna imagen automáticamente si no existe
+try { $conn->query("ALTER TABLE inventario_insumos ADD COLUMN imagen VARCHAR(255) NULL"); } catch (Throwable $e) {}
+
 $usuario_activo = $_SESSION['usuario'] ?? 'Admin';
 $error = "";
 
@@ -31,27 +34,49 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $check->close();
         } else {
             $check->close();
-            $stmt = $conn->prepare("INSERT INTO inventario_insumos (nombre, categoria, unidad, entrada, en_uso, minimo, fecha_caducidad) VALUES (?, ?, ?, ?, ?, ?, ?)");
-            $stmt->bind_param("sssddds", $nombre, $categoria, $unidad, $entrada, $en_uso, $minimo, $caducidad);
-            
-            if ($stmt->execute()) {
-                $nuevo_id = $stmt->insert_id;
-                $detalle = "Agregó '$nombre' ($usuario_activo): Entrada $entrada $unidad";
-                
-                $stmtEv = $conn->prepare("INSERT INTO eventos_insumos (insumo_id, tipo_evento, detalle, fecha_evento) VALUES (?, 'ALTA', ?, NOW())");
-                if ($stmtEv) {
-                    $stmtEv->bind_param("is", $nuevo_id, $detalle);
-                    $stmtEv->execute();
-                    $stmtEv->close();
+
+            // Procesar la imagen (es opcional)
+            $nombre_imagen = null;
+            if (isset($_FILES['imagen']) && $_FILES['imagen']['error'] === UPLOAD_ERR_OK) {
+                $carpeta = 'img_insumos/';
+                if (!is_dir($carpeta)) {
+                    mkdir($carpeta, 0777, true);
+                }
+                $ext = strtolower(pathinfo($_FILES['imagen']['name'], PATHINFO_EXTENSION));
+                $permitidas = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'jfif'];
+                if (in_array($ext, $permitidas)) {
+                    $nombre_imagen = uniqid('insumo_') . '.' . $ext;
+                    move_uploaded_file($_FILES['imagen']['tmp_name'], $carpeta . $nombre_imagen);
+                } else {
+                    $error = "⚠️ Formato de imagen no válido. Usa JPG, PNG, WEBP o JFIF.";
                 }
             }
-            $stmt->close();
 
-            header("Location: insumos.php");
-            exit;
+            if ($error === "") {
+                $stmt = $conn->prepare("INSERT INTO inventario_insumos (nombre, categoria, unidad, entrada, en_uso, minimo, fecha_caducidad, imagen) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+                $stmt->bind_param("sssdddss", $nombre, $categoria, $unidad, $entrada, $en_uso, $minimo, $caducidad, $nombre_imagen);
+                
+                if ($stmt->execute()) {
+                    $nuevo_id = $stmt->insert_id;
+                    $detalle = "Agregó '$nombre' ($usuario_activo): Entrada $entrada $unidad";
+                    
+                    $stmtEv = $conn->prepare("INSERT INTO eventos_insumos (insumo_id, tipo_evento, detalle, fecha_evento) VALUES (?, 'ALTA', ?, NOW())");
+                    if ($stmtEv) {
+                        $stmtEv->bind_param("is", $nuevo_id, $detalle);
+                        $stmtEv->execute();
+                        $stmtEv->close();
+                    }
+                }
+                $stmt->close();
+
+                header("Location: insumos.php");
+                exit;
+            }
         }
     }
 }
+?>
+
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -88,11 +113,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     html, body, * { cursor: none !important; }
     #chef-cursor { position: fixed; top: 0; left: 0; width: 34px; height: 34px; pointer-events: none; z-index: 999999; transform: translate(-25%, -20%); filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.85)) drop-shadow(0 2px 4px rgba(74, 46, 27, 0.45)); transition: transform 0.14s ease-out, filter 0.14s ease-out; }
     #chef-cursor.clic { transform: translate(-25%, -20%) rotate(-18deg) scale(1.22); filter: drop-shadow(0 0 12px rgba(253, 224, 71, 1)) drop-shadow(0 0 20px rgba(245, 158, 11, 0.9)); }
-  
   </style>
 </head>
 <body>
-
   <!-- BARRA SUPERIOR FLOTANTE -->
   <header class="top-bar">
     <span class="top-left">Añadir</span>
@@ -109,7 +132,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </div>
       <?php endif; ?>
 
-      <form method="POST" action="nuevo_insumo.php" class="form-vertical" autocomplete="off">
+      <form method="POST" action="nuevo_insumo.php" class="form-vertical" autocomplete="off" enctype="multipart/form-data">
         <div class="campo">
           <label for="nombre">Nombre del insumo:</label>
           <input type="text" id="nombre" name="nombre" spellcheck="true" lang="es" placeholder="Ej. Azúcar estándar" autocomplete="off" required autofocus>
@@ -160,18 +183,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           <input type="text" id="fecha_caducidad" name="fecha_caducidad" placeholder="dd/mm/aaaa" maxlength="10" autocomplete="off">
         </div>
 
+                <div class="campo">
+          <label for="imagen">Imagen del insumo (opcional):</label>
+          <input type="file" id="imagen" name="imagen" accept="image/*">
+        </div>
+
+
         <button type="submit" class="btn-guardar">Guardar Insumo</button>
       </form>
     </div>
   </main>
+
 <script>
 const inputNombre = document.getElementById('nombre');
 const selectCategoria = document.getElementById('categoria');
 const inputFecha = document.getElementById('fecha_caducidad');
-const cajaFecha = inputFecha.closest('.campo'); // El bloque completo (label + input) de la fecha
+const cajaFecha = inputFecha.closest('.campo');
 const formulario = inputFecha.closest('form');
 
-// 1. Pone la primera letra en mayúscula automáticamente al salir del campo o presionar Enter
 function capitalizarPrimeraLetra() {
   let texto = inputNombre.value.trim();
   if (texto.length > 0) {
@@ -182,26 +211,24 @@ function capitalizarPrimeraLetra() {
 inputNombre.addEventListener('blur', capitalizarPrimeraLetra);
 inputNombre.addEventListener('keydown', function(e) {
   if (e.key === 'Enter') {
-    e.preventDefault(); // Evita que envíe el formulario antes de tiempo
+    e.preventDefault();
     capitalizarPrimeraLetra();
-    selectCategoria.focus(); // Pasa directo al siguiente campo
+    selectCategoria.focus();
   }
 });
 
-// 2. Ocultar o mostrar Fecha de Caducidad según la categoría ("Empaques" no lleva fecha)
 function actualizarCampoFecha() {
   if (selectCategoria.value === 'Empaques') {
     cajaFecha.style.display = 'none';
-    inputFecha.value = ''; // Limpia la fecha si había algo escrito
+    inputFecha.value = '';
   } else {
     cajaFecha.style.display = 'block';
   }
 }
 
 selectCategoria.addEventListener('change', actualizarCampoFecha);
-actualizarCampoFecha(); // Se ejecuta al cargar la página por si acaso
+actualizarCampoFecha();
 
-// 3. Pone las diagonales "/" solas al escribir los números de la fecha
 inputFecha.addEventListener('input', function() {
   let v = this.value.replace(/\D/g, '').slice(0, 8);
   if (v.length >= 5) {
@@ -213,7 +240,6 @@ inputFecha.addEventListener('input', function() {
   }
 });
 
-// 4. Verifica que la fecha exista en el calendario
 function esFechaReal(fechaStr) {
   if (!/^\d{2}\/\d{2}\/\d{4}$/.test(fechaStr)) return false;
   const [dia, mes, anio] = fechaStr.split('/').map(Number);
@@ -226,14 +252,12 @@ function esFechaReal(fechaStr) {
   );
 }
 
-// 5. Validación final al darle clic en "Guardar Insumo"
 formulario.addEventListener('submit', function(e) {
-  capitalizarPrimeraLetra(); // Asegura mayúscula inicial antes de guardar
+  capitalizarPrimeraLetra();
 
   const esEmpaque = (selectCategoria.value === 'Empaques');
   const valFecha = inputFecha.value.trim();
 
-  // Si NO es Empaque, la fecha es obligatoria
   if (!esEmpaque && valFecha === '') {
     e.preventDefault();
     alert('⚠️ La fecha de caducidad es obligatoria para la categoría "' + selectCategoria.value + '".');
@@ -241,7 +265,6 @@ formulario.addEventListener('submit', function(e) {
     return;
   }
 
-  // Si escribió fecha, validar que sea real
   if (valFecha !== '') {
     if (!esFechaReal(valFecha)) {
       e.preventDefault();
@@ -263,12 +286,10 @@ formulario.addEventListener('submit', function(e) {
       }
     }
 
-    // Convierte DD/MM/AAAA -> AAAA-MM-DD para MySQL
     inputFecha.value = `${a}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
   }
 });
 
-// 6. Gorro de chef que sigue el cursor
 (function () {
   const gorro = document.createElement('div');
   gorro.id = 'chef-cursor';
